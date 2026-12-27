@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a73e8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>EV Maps - Tìm & Điều Hướng Trạm Sạc Thông Minh</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div id="app" class="app-container">
+
+    <!-- TOP SEARCH & FILTER BAR (Google Maps style) -->
+    <header class="gmap-topbar" id="gmap-topbar">
+      <div class="search-box card-shadow">
+        <button type="button" class="icon-btn search-lead-btn" id="btn-menu-guide" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn">
+          <svg viewBox="0 0 24 24" class="svg-icon"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+        </button>
+        <div class="search-input-wrapper">
+          <input type="text" id="station-search" placeholder="Tìm trạm sạc, địa điểm hoặc giao lộ..." autocomplete="off">
+        </div>
+        <button type="button" class="icon-btn" id="btn-quick-battery" title="Cài đặt pin" aria-label="Pin">
+          <div class="battery-chip-mini" id="mini-battery-indicator">
+            <span class="bat-icon">⚡</span>
+            <span id="mini-bat-val">45%</span>
+          </div>
+        </button>
+        <button type="button" class="icon-btn" id="btn-quick-vehicle" title="Đổi loại xe" aria-label="Đổi xe">
+          <span id="veh-badge-icon">🚗</span>
+        </button>
+        <button type="button" class="icon-btn" id="btn-mobile-connect" title="Mở trên điện thoại (QR)" aria-label="Mở trên điện thoại">
+          <span>📱</span>
+        </button>
+      </div>
+
+      <!-- Quick Filter Chips -->
+      <div class="chips-scroll-container">
+        <div class="chips-bar" id="filter-chips">
+          <button type="button" class="filter-chip active" data-filter="all">Tất cả</button>
+          <button type="button" class="filter-chip" data-filter="available">
+            <span class="chip-dot dot-green"></span>Còn chỗ trống
+          </button>
+          <button type="button" class="filter-chip" data-filter="fast">
+            <span class="chip-icon">⚡</span>Sạc nhanh (≥50kW)
+          </button>
+          <button type="button" class="filter-chip" data-filter="in-range">
+            <span class="chip-icon">🔋</span>Trong tầm pin
+          </button>
+          <button type="button" class="filter-chip" id="chip-mode-toggle" title="Đổi cách tính trọng số">
+            <span class="chip-icon">🛣️</span><span id="chip-mode-text">Khoảng cách</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ACTIVE NAVIGATION HUD (Google Maps Turn-by-Turn mode) -->
+    <div class="nav-hud hidden" id="nav-hud">
+      <div class="nav-header-green">
+        <div class="nav-turn-icon" id="nav-turn-icon">
+          <svg viewBox="0 0 24 24" class="svg-turn"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+        </div>
+        <div class="nav-direction-text">
+          <div class="nav-main-action" id="nav-main-action">Sau 1.2 km, rẽ vào Trạm S1</div>
+          <div class="nav-sub-action" id="nav-sub-action">Hướng về Landmark 81</div>
+        </div>
+        <button type="button" class="nav-close-btn" id="nav-btn-close" aria-label="Dừng điều hướng">✕</button>
+      </div>
+      <div class="nav-bottom-strip">
+        <div class="nav-metric">
+          <span class="nav-val" id="nav-eta">4</span>
+          <span class="nav-lbl">phút</span>
+        </div>
+        <div class="nav-divider"></div>
+        <div class="nav-metric">
+          <span class="nav-val" id="nav-dist">2.4</span>
+          <span class="nav-lbl">km</span>
+        </div>
+        <div class="nav-divider"></div>
+        <div class="nav-metric">
+          <span class="nav-val" id="nav-arrival-bat">38%</span>
+          <span class="nav-lbl">pin khi đến</span>
+        </div>
+        <div class="nav-controls">
+          <button type="button" class="nav-speed-btn" id="nav-btn-speed" title="Tốc độ mô phỏng">1x</button>
+          <button type="button" class="nav-action-pill danger" id="nav-btn-stop">Dừng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN MAP CANVAS AREA -->
+    <main class="map-viewport" id="map-viewport">
+      <div class="map-container" id="map-container">
+        <!-- SVG Map Rendering (Google Maps Vĩnh Long - Cần Thơ - Trà Vinh style) -->
+        <svg id="gmap-svg" viewBox="0 0 1200 620" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Bản đồ giao thông và trạm sạc"></svg>
+      </div>
+
+      <!-- GOOGLE MAPS BOTTOM-LEFT LAYERS BUTTON & POPOVER -->
+      <div class="gmap-layers-wrap" id="gmap-layers-wrap">
+        <button type="button" class="layers-thumb-btn" id="btn-layers-toggle" title="Đổi lớp bản đồ" aria-label="Lớp bản đồ">
+          <div class="layers-thumb-preview" id="layers-thumb-preview"></div>
+          <div class="layers-thumb-label">
+            <svg viewBox="0 0 24 24" class="layers-mini-ico"><path d="M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/></svg>
+            <span>Lớp bản đồ</span>
+          </div>
+        </button>
+
+        <div class="layers-popover hidden" id="layers-popover">
+          <div class="layers-popover-title">Loại bản đồ</div>
+          <div class="layers-options-row">
+            <button type="button" class="layer-opt-btn active" data-layer="default">
+              <span class="layer-swatch swatch-default"></span>
+              <span>Mặc định</span>
+            </button>
+            <button type="button" class="layer-opt-btn" data-layer="satellite">
+              <span class="layer-swatch swatch-satellite"></span>
+              <span>Vệ tinh</span>
+            </button>
+            <button type="button" class="layer-opt-btn" id="layer-opt-traffic">
+              <span class="layer-swatch swatch-traffic"></span>
+              <span>Giao thông</span>
+            </button>
+          </div>
+          <div class="layers-legend-mini">
+            <div class="legend-item"><span class="legend-swatch pin-green"></span> Trống chỗ</div>
+            <div class="legend-item"><span class="legend-swatch pin-red"></span> Đã đầy</div>
+            <div class="legend-item"><span class="legend-swatch pin-orange"></span> Ngoài tầm pin</div>
+            <div class="legend-item"><span class="legend-swatch pin-blue"></span> Vị trí xe</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GOOGLE MAPS WATERMARK -->
+      <div class="gmap-watermark" aria-hidden="true">Google Maps</div>
+
+      <!-- MAP FLOATING ACTION BUTTONS (Bottom-Right like Google Maps screenshot) -->
+      <aside class="floating-controls" aria-label="Điều khiển bản đồ">
+        <button type="button" class="fab-btn" id="fab-recenter" title="Định vị về xe của tôi" aria-label="Định vị về xe">
+          <svg viewBox="0 0 24 24" class="svg-icon fab-blue"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+        </button>
+
+        <div class="fab-group">
+          <button type="button" class="fab-btn" id="fab-zoom-in" title="Phóng to" aria-label="Phóng to">
+            <svg viewBox="0 0 24 24" class="svg-icon"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          </button>
+          <div class="fab-divider"></div>
+          <button type="button" class="fab-btn" id="fab-zoom-out" title="Thu nhỏ" aria-label="Thu nhỏ">
+            <svg viewBox="0 0 24 24" class="svg-icon"><path d="M19 13H5v-2h14v2z"/></svg>
+          </button>
+        </div>
+
+        <button type="button" class="fab-btn" id="fab-traffic" title="Bật/Tắt lớp giao thông" aria-label="Lớp giao thông">
+          <svg viewBox="0 0 24 24" class="svg-icon" id="traffic-icon"><path d="M20 10V8h-4V4h-2v4h-4V4H8v4H4v2h4v4H4v2h4v4h2v-4h4v4h2v-4h4v-2h-4v-4h4zm-6 4h-4v-4h4v4z"/></svg>
+        </button>
+
+        <button type="button" class="fab-btn" id="fab-live-sim" title="Mô phỏng IoT xe vào/ra trạm sạc" aria-label="Mô phỏng IoT">
+          <span class="live-dot" id="live-dot"></span>
+          <svg viewBox="0 0 24 24" class="svg-icon"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
+        </button>
+      </aside>
+    </main>
+
+    <!-- BOTTOM SHEET / SIDEBAR (Google Maps Drawer) -->
+    <section class="bottom-sheet" id="bottom-sheet" aria-label="Bảng thông tin chỉ đường">
+      <!-- Desktop drawer collapse toggle -->
+      <button type="button" class="sidebar-collapse-btn" id="btn-collapse-sidebar" title="Thu gọn/Mở bảng điều khiển" aria-label="Thu gọn bảng điều khiển">◀</button>
+      <!-- Drag handle for mobile touch gestures -->
+      <div class="sheet-drag-area" id="sheet-drag-area">
+        <div class="sheet-drag-handle"></div>
+      </div>
+
+      <!-- TAB NAVIGATION BAR -->
+      <nav class="sheet-nav-tabs">
+        <button type="button" class="sheet-tab active" data-tab="route">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+          <span>Đề xuất</span>
+        </button>
+        <button type="button" class="sheet-tab" data-tab="stations">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
+          <span>Trạm sạc (<span id="tab-stations-count">5</span>)</span>
+        </button>
+        <button type="button" class="sheet-tab" data-tab="battery">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></svg>
+          <span>Pin & Xe</span>
+        </button>
+        <button type="button" class="sheet-tab" data-tab="settings">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+          <span>Cài đặt</span>
+        </button>
+      </nav>
+
+      <!-- SHEET CONTENT TABS -->
+      <div class="sheet-content-scroll" id="sheet-scroll-body">
+        
+        <!-- TAB 1: ROUTE & RECOMMENDATION (Default Google Maps Route Card) -->
+        <div class="tab-pane active" id="tab-pane-route">
+          <div class="route-summary-card" id="route-summary-card">
+            <!-- Header with current origin & target station -->
+            <div class="origin-target-row">
+              <div class="loc-dots">
+                <span class="dot-origin"></span>
+                <span class="dot-line"></span>
+                <span class="dot-dest"></span>
+              </div>
+              <div class="loc-texts">
+                <div class="loc-line">
+                  <span class="loc-label">Điểm xuất phát:</span>
+                  <select id="select-start-node" class="inline-select" aria-label="Chọn điểm xuất phát"></select>
+                </div>
+                <div class="loc-line">
+                  <span class="loc-label">Trạm đích đến:</span>
+                  <span class="loc-val highlight" id="dest-station-name">Trạm S2 - Cầu Kè (QL54)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick metrics banner -->
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <span class="metric-num" id="metric-dist">2.4</span>
+                <span class="metric-unit">km</span>
+                <span class="metric-sub">Khoảng cách</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-num" id="metric-time">5</span>
+                <span class="metric-unit">phút</span>
+                <span class="metric-sub">Thời gian dự kiến</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-num" id="metric-bat-left">38%</span>
+                <span class="metric-unit">pin</span>
+                <span class="metric-sub">Pin khi đến nơi</span>
+              </div>
+              <div class="metric-card" id="metric-slot-card">
+                <span class="metric-num" id="metric-slots">3/4</span>
+                <span class="metric-unit">trống</span>
+                <span class="metric-sub" id="metric-slot-status">Còn chỗ</span>
+              </div>
+            </div>
+
+            <!-- Warning notice if battery is critical or station full -->
+            <div class="alert-box hidden" id="route-alert-box">
+              <span class="alert-icon">⚠️</span>
+              <span class="alert-text" id="route-alert-text"></span>
+            </div>
+
+            <!-- Primary Action Buttons (Google Maps blue CTA) -->
+            <div class="cta-actions-row">
+              <button type="button" class="btn-primary-nav" id="btn-start-nav">
+                <svg viewBox="0 0 24 24" class="svg-btn"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+                <span>Bắt đầu chỉ đường</span>
+              </button>
+              <button type="button" class="btn-secondary" id="btn-view-slots" title="Quản lý trụ sạc tại trạm này">
+                <svg viewBox="0 0 24 24" class="svg-btn"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+                <span>Xem trụ sạc</span>
+              </button>
+            </div>
+
+            <!-- Turn by Turn directions preview -->
+            <div class="directions-preview" id="directions-preview-container">
+              <div class="directions-title">
+                <span>Lộ trình chi tiết</span>
+                <span class="algorithm-badge" id="alg-badge-name">A* Algorithm</span>
+              </div>
+              <div class="steps-list" id="turn-steps-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: STATIONS LIST WITH REALTIME CAPACITY / SLOTS -->
+        <div class="tab-pane" id="tab-pane-stations">
+          <div class="stations-toolbar">
+            <span class="sub-heading">Danh sách trạm sạc & Cổng sạc</span>
+            <button type="button" class="btn-text" id="btn-open-add-sim" title="Mô phỏng ngẫu nhiên">⚡ Cập nhật tự động</button>
+          </div>
+          <div class="station-cards-list" id="station-cards-container"></div>
+        </div>
+
+        <!-- TAB 3: BATTERY & VEHICLE STATUS -->
+        <div class="tab-pane" id="tab-pane-battery">
+          <div class="battery-page card-box">
+            <h3 class="box-title">Tình trạng pin & Phương tiện</h3>
+            
+            <!-- Vehicle Selector -->
+            <div class="veh-type-selector">
+              <label class="veh-option" id="veh-opt-car">
+                <input type="radio" name="veh-radio" value="car" checked>
+                <div class="veh-card">
+                  <div class="veh-icon">🚗</div>
+                  <div class="veh-meta">
+                    <strong>Ô tô điện (EV)</strong>
+                    <span>Tầm pin đầy: 150 km · 60 kWh</span>
+                  </div>
+                </div>
+              </label>
+
+              <label class="veh-option" id="veh-opt-robot">
+                <input type="radio" name="veh-radio" value="robot">
+                <div class="veh-card">
+                  <div class="veh-icon">🤖</div>
+                  <div class="veh-meta">
+                    <strong>Robot tự hành</strong>
+                    <span>Tầm pin đầy: 40 km · 5 kWh</span>
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <!-- Battery Level Slider & Gauge -->
+            <div class="battery-gauge-card">
+              <div class="bat-gauge-header">
+                <span>Mức pin hiện tại</span>
+                <span class="bat-percentage" id="bat-display-pct">45%</span>
+              </div>
+
+              <div class="bat-progress-bar">
+                <div class="bat-progress-fill" id="bat-fill" style="width: 45%;"></div>
+              </div>
+
+              <div class="slider-row">
+                <input type="range" id="bat-slider" min="5" max="100" value="45" step="1" aria-label="Mức pin (%)">
+              </div>
+
+              <!-- Quick Presets -->
+              <div class="preset-pills">
+                <button type="button" class="preset-pill" data-pct="10">🔴 10% (Cạn)</button>
+                <button type="button" class="preset-pill" data-pct="25">🟠 25% (Yếu)</button>
+                <button type="button" class="preset-pill" data-pct="50">🟢 50%</button>
+                <button type="button" class="preset-pill" data-pct="85">🟢 85%</button>
+                <button type="button" class="preset-pill" data-pct="100">⚡ 100% (Đầy)</button>
+              </div>
+
+              <div class="bat-range-info" id="bat-range-display">
+                <span>Tầm hoạt động ước tính: <strong>67.5 km</strong></span>
+              </div>
+            </div>
+
+            <!-- Interactive Recharge Station button -->
+            <div class="charge-simulator-box">
+              <button type="button" class="btn-charge-now" id="btn-quick-recharge">
+                <span>⚡ Cắm sạc nhanh tại chỗ (Nạp 100%)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: SETTINGS & ALGORITHMS -->
+        <div class="tab-pane" id="tab-pane-settings">
+          <div class="settings-page card-box">
+            <h3 class="box-title">Cấu hình thuật toán & Bản đồ</h3>
+
+            <div class="setting-item">
+              <label for="select-algorithm">Thuật toán tìm đường</label>
+              <select id="select-algorithm" class="form-select">
+                <option value="a" selected>A* (A-Star) với hàm Heuristic Euclid</option>
+                <option value="d">Dijkstra (Tìm đường ngắn nhất cổ điển)</option>
+              </select>
+              <small>A* tối ưu hướng đi nhanh hơn tới các trạm mục tiêu.</small>
+            </div>
+
+            <div class="setting-item">
+              <label for="select-weight-mode">Trọng số các cạnh đồ thị</label>
+              <select id="select-weight-mode" class="form-select">
+                <option value="d" selected>Khoảng cách thuần túy (km)</option>
+                <option value="c">Chi phí tổng hợp (km × mật độ kẹt xe)</option>
+              </select>
+            </div>
+
+            <div class="setting-item">
+              <div class="stat-box">
+                <div class="stat-row">
+                  <span>Số đỉnh duyệt (Dijkstra):</span>
+                  <strong id="stat-dijkstra-nodes">-</strong>
+                </div>
+                <div class="stat-row">
+                  <span>Số đỉnh duyệt (A*):</span>
+                  <strong id="stat-astar-nodes">-</strong>
+                </div>
+                <div class="stat-row">
+                  <span>Đỉnh xuất phát:</span>
+                  <strong id="stat-start-name">-</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-item actions-grid">
+              <button type="button" class="btn-secondary" id="btn-reset-all">Đặt lại mặc định</button>
+              <button type="button" class="btn-primary" id="btn-open-user-guide">Hướng dẫn chi tiết</button>
+            </div>
+            <div class="setting-item">
+              <button type="button" class="btn-secondary" id="btn-settings-mobile">📱 Lấy mã QR / Mở trên điện thoại</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- MODAL: MANAGE & UPDATE STATION SLOTS (Trống / Đầy) -->
+    <div class="modal-overlay hidden" id="modal-station-slots" role="dialog" aria-modal="true" aria-labelledby="modal-slot-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title" id="modal-slot-title">Quản lý trụ sạc</h3>
+            <span class="modal-subtitle" id="modal-slot-subtitle">Trạm VinFast S1</span>
+          </div>
+          <button type="button" class="icon-btn" id="modal-slot-close" aria-label="Đóng">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <p class="modal-hint">Nhấp vào từng cổng sạc để chuyển đổi trạng thái (Trống / Đang sạc / Bảo trì), hoặc cập nhật nhanh toàn bộ trạm bên dưới.</p>
+          
+          <div class="station-slots-grid" id="modal-slots-container">
+            <!-- Dynamic slots rendered here -->
+          </div>
+
+          <div class="quick-batch-actions">
+            <span>Cập nhật nhanh:</span>
+            <div class="batch-btns">
+              <button type="button" class="batch-btn green" id="btn-batch-free">🟢 Đặt tất cả TRỐNG</button>
+              <button type="button" class="batch-btn red" id="btn-batch-full">🔴 Đặt tất cả ĐẦY</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="modal-slot-cancel">Đóng</button>
+          <button type="button" class="btn-primary" id="modal-slot-apply-nav">Chỉ đường đến trạm này</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: CHARGING COMPLETE & RECHARGE ANIMATION -->
+    <div class="modal-overlay hidden" id="modal-charging" role="dialog" aria-modal="true">
+      <div class="modal-card charging-card">
+        <div class="charging-animation-box">
+          <div class="charging-ring">
+            <span class="charging-bolt">⚡</span>
+          </div>
+          <div class="charging-pct" id="charging-live-pct">45%</div>
+          <div class="charging-status-text" id="charging-status-text">Đang cắm sạc siêu nhanh CCS2 150 kW...</div>
+        </div>
+
+        <div class="charging-specs">
+          <div class="spec-col">
+            <span class="spec-label">Công suất</span>
+            <span class="spec-val" id="charge-kw-val">150 kW</span>
+          </div>
+          <div class="spec-col">
+            <span class="spec-label">Điện áp</span>
+            <span class="spec-val">800 V</span>
+          </div>
+          <div class="spec-col">
+            <span class="spec-label">Năng lượng nạp</span>
+            <span class="spec-val" id="charge-kwh-val">+32.4 kWh</span>
+          </div>
+        </div>
+
+        <div class="modal-footer charging-footer">
+          <button type="button" class="btn-primary" id="btn-finish-charge">Rút sạc & Tiếp tục hành trình</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: USER GUIDE / HƯỚNG DẪN SỬ DỤNG -->
+    <div class="modal-overlay hidden" id="modal-guide" role="dialog" aria-modal="true">
+      <div class="modal-card guide-card">
+        <div class="modal-header">
+          <h3 class="modal-title">📖 Hướng dẫn sử dụng ứng dụng</h3>
+          <button type="button" class="icon-btn" id="modal-guide-close" aria-label="Đóng">✕</button>
+        </div>
+        <div class="modal-body guide-content">
+          <div class="guide-step">
+            <div class="step-badge">1</div>
+            <div class="step-text">
+              <strong>Chọn vị trí hiện tại của xe:</strong>
+              <p>Chạm trực tiếp vào bất kỳ đỉnh nào trên bản đồ (Địa điểm, Giao lộ hoặc Trạm sạc) hoặc chọn trong mục "Điểm xuất phát".</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-badge">2</div>
+            <div class="step-text">
+              <strong>Xem đề xuất trạm sạc tốt nhất:</strong>
+              <p>Hệ thống tự động dùng thuật toán <strong>A* hoặc Dijkstra</strong> để tính đường đi ngắn nhất đến trạm sạc <strong>còn cổng trống</strong> và <strong>trong tầm pin</strong>.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-badge">3</div>
+            <div class="step-text">
+              <strong>Cập nhật trạng thái Trống / Đầy của trạm:</strong>
+              <p>Bấm vào bất kỳ trạm sạc nào trên bản đồ hoặc danh sách để quản lý từng trụ sạc (chuyển đổi cổng trống/đầy/bảo trì). Có chế độ <em>"Mô phỏng IoT"</em> tự động cập nhật xe vào ra ngẫu nhiên.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-badge">4</div>
+            <div class="step-text">
+              <strong>Bắt đầu chỉ đường & Mô phỏng xe chạy:</strong>
+              <p>Nhấn nút màu xanh <strong>"Bắt đầu chỉ đường"</strong>. Bản đồ chuyển sang giao diện điều hướng Google Maps, xe di chuyển theo lộ trình, pin giảm dần theo quãng đường thực tế và có thể cắm sạc đầy khi đến nơi.</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-primary" id="btn-guide-got-it">Đã hiểu & Bắt đầu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: MOBILE CONNECT & QR CODE -->
+    <div class="modal-overlay hidden" id="modal-mobile-connect" role="dialog" aria-modal="true" aria-labelledby="modal-mobile-title">
+      <div class="modal-card mobile-connect-card">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title" id="modal-mobile-title">📱 Xem trên điện thoại</h3>
+            <span class="modal-subtitle">Quét mã QR khi cùng mạng Wi-Fi</span>
+          </div>
+          <button type="button" class="icon-btn" id="modal-mobile-close" aria-label="Đóng">✕</button>
+        </div>
+        <div class="modal-body mobile-connect-body">
+          <div class="qr-box-wrap">
+            <canvas id="app-qr-canvas" width="200" height="200"></canvas>
+          </div>
+          <div class="mobile-ip-row hidden" id="mobile-ip-row">
+            <label for="mobile-ip-select">Chọn mạng:</label>
+            <select id="mobile-ip-select"></select>
+          </div>
+          <input type="text" readonly class="mobile-url-pill" id="mobile-url-display" value="http://localhost:8080" aria-label="Đường dẫn truy cập web">
+          <div class="mobile-url-status hidden" id="mobile-url-status"></div>
+          <div class="mobile-connect-actions">
+            <button type="button" class="btn-secondary" id="btn-copy-mobile-url">📋 Sao chép link</button>
+            <button type="button" class="btn-primary" id="btn-toggle-phone-frame">📱 Giả lập ĐT tại đây</button>
+          </div>
+          <button type="button" class="btn-secondary" id="btn-export-single-html" style="width:100%;">💾 Xuất 1 file HTML gửi sang điện thoại</button>
+          <p class="modal-hint" style="text-align:left;margin-top:4px;">
+            • Mở trên điện thoại: nối cùng Wi-Fi, bật <code>chay-web.bat</code> rồi quét QR ở trên (hoặc bấm <strong>Xuất 1 file HTML</strong> để gửi sang điện thoại).<br>
+            • <strong>Lưu ý iPhone:</strong> Nếu gửi file qua Zalo/Tệp, bấm nút Chia sẻ góc dưới → chọn <strong>Mở trong Safari / Chrome</strong> (trình xem nhanh của Zalo/Tệp chặn bản đồ).<br>
+            • Xem trên máy tính (Cốc Cốc / Chrome): dùng <code>http://localhost:8080</code> hoặc mở trực tiếp <code>index.html</code>.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  </div>
+
+  <script>window.__SERVER_DATA__ = /*__SERVER_DATA__*/null;</script>
+  <script src="script.js"></script>
+</body>
+</html>

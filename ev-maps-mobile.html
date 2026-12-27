@@ -1,0 +1,4382 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a73e8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>EV Maps - Tìm & Điều Hướng Trạm Sạc Thông Minh</title>
+  <style>
+/* ==========================================================================
+   EV MAPS - GOOGLE MAPS STYLE + DESKTOP ENHANCEMENTS
+   Mobile-First, Responsive, Animations & Interactive Effects
+   ========================================================================== */
+
+:root {
+  --primary: #1a73e8;
+  --primary-hover: #1557b0;
+  --primary-light: #e8f0fe;
+  --nav-green: #0f9d58;
+  --nav-green-dark: #0b8043;
+  --bg-map: #f1f3f4;
+  --map-greenery: #d4ecd6;
+  --map-water: #9dd4f5;
+  --map-water-edge: #87c4eb;
+  --road-base: #ffffff;
+  --road-border: #c9d1d9;
+  --road-highway: #fbd87b;
+  --road-highway-border: #e0b44d;
+  --road-active: #4285f4;
+  --road-active-glow: rgba(66, 133, 244, 0.35);
+
+  --status-green: #0f9d58;
+  --status-green-bg: #e6f4ea;
+  --status-red: #d93025;
+  --status-red-bg: #fce8e6;
+  --status-amber: #f29900;
+  --status-amber-bg: #fef7e0;
+  --status-gray: #5f6368;
+  --status-gray-bg: #f1f3f4;
+
+  --surface: #ffffff;
+  --surface-alt: #f8f9fa;
+  --text-primary: #202124;
+  --text-secondary: #5f6368;
+  --text-tertiary: #80868b;
+  --border: #dadce0;
+  --shadow-sm: 0 1px 2px 0 rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15);
+  --shadow-md: 0 2px 6px 2px rgba(60,64,67,0.15), 0 1px 2px 0 rgba(60,64,67,0.3);
+  --shadow-lg: 0 4px 12px 0 rgba(60,64,67,0.2), 0 1px 3px 0 rgba(60,64,67,0.1);
+  --shadow-xl: 0 8px 24px rgba(60,64,67,0.25), 0 2px 8px rgba(60,64,67,0.15);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --transition-fast: 0.15s ease;
+  --transition-med: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Satellite layer mode (explicit toggle via Google Maps Layers button) */
+body.map-layer-satellite {
+  --bg-map: #253b2c;
+  --map-greenery: #1c3224;
+  --map-water: #193e5a;
+  --map-water-edge: #24577d;
+  --road-base: #e2e8f0;
+  --road-border: #1e293b;
+}
+
+/* -------------------------------------------------------------------------- */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: "Google Sans", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--text-primary);
+  background: var(--bg-map);
+  font-size: 14px;
+  line-height: 1.4;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   RIPPLE EFFECT (Material Design)
+   ========================================================================== */
+.ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.ripple::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, transparent 60%);
+  transform: scale(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+}
+
+.ripple:active::after {
+  transform: scale(3);
+  opacity: 1;
+  transition: 0s;
+}
+
+/* ==========================================================================
+   TOP SEARCH BAR
+   ========================================================================== */
+.gmap-topbar {
+  position: absolute;
+  top: calc(10px + var(--safe-top));
+  left: 12px;
+  right: 12px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  max-width: 480px;
+  transition: transform var(--transition-spring), opacity var(--transition-med);
+}
+
+.gmap-topbar > * { pointer-events: auto; }
+
+.card-shadow {
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-pill);
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  height: 50px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  transition: box-shadow var(--transition-med), border-color var(--transition-med), transform var(--transition-fast);
+}
+
+.search-box:focus-within {
+  box-shadow: var(--shadow-xl);
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.search-input-wrapper {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.search-input-wrapper input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.search-input-wrapper input::placeholder { color: var(--text-secondary); }
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  outline: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.icon-btn:hover {
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  transform: scale(1.1);
+}
+
+.icon-btn:active { transform: scale(0.9); }
+
+.svg-icon { width: 20px; height: 20px; fill: currentColor; }
+
+.battery-chip-mini {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  background: var(--status-green-bg);
+  color: var(--status-green);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  transition: all var(--transition-med);
+}
+
+.battery-chip-mini.low { background: var(--status-red-bg); color: var(--status-red); }
+.battery-chip-mini.warn { background: var(--status-amber-bg); color: var(--status-amber); }
+
+/* Filter Chips Scroller */
+.chips-scroll-container {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.chips-scroll-container::-webkit-scrollbar { display: none; }
+
+.chips-bar { display: flex; gap: 8px; white-space: nowrap; }
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: all var(--transition-med);
+  transform-origin: center;
+}
+
+.filter-chip:hover {
+  background: var(--surface-alt);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.filter-chip:active { transform: scale(0.95) translateY(0); }
+
+.filter-chip.active {
+  background: var(--primary-light);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(26,115,232,0.25);
+}
+
+.chip-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dot-green { background: var(--status-green); }
+
+/* ==========================================================================
+   NAVIGATION HUD
+   ========================================================================== */
+.nav-hud {
+  position: absolute;
+  top: var(--safe-top);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-xl);
+  animation: slideDown var(--transition-spring) forwards;
+}
+
+@keyframes slideDown {
+  from { transform: translateY(-100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.nav-header-green {
+  background: linear-gradient(135deg, var(--nav-green) 0%, var(--nav-green-dark) 100%);
+  color: #ffffff;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.nav-turn-icon {
+  width: 48px;
+  height: 48px;
+  background: rgba(255,255,255,0.2);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  animation: pulseNav 2s ease-in-out infinite;
+}
+
+@keyframes pulseNav {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(255,255,255,0); }
+}
+
+.svg-turn { width: 26px; height: 26px; fill: #ffffff; }
+
+.nav-direction-text { flex: 1; min-width: 0; }
+
+.nav-main-action {
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-sub-action {
+  font-size: 12px;
+  opacity: 0.9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.nav-close-btn {
+  background: rgba(0,0,0,0.2);
+  border: none;
+  color: #fff;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.nav-close-btn:hover { background: rgba(0,0,0,0.35); transform: rotate(90deg); }
+
+.nav-bottom-strip {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-metric { display: flex; flex-direction: column; }
+.nav-val { font-size: 17px; font-weight: 700; color: var(--nav-green-dark); }
+.nav-lbl { font-size: 10px; color: var(--text-secondary); }
+.nav-divider { width: 1px; height: 24px; background: var(--border); }
+.nav-controls { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+.nav-speed-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.nav-speed-btn:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+
+.nav-action-pill {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: transform var(--transition-fast);
+}
+
+.nav-action-pill:active { transform: scale(0.95); }
+.nav-action-pill.danger { background: var(--status-red-bg); color: var(--status-red); }
+.nav-action-pill.danger:hover { background: var(--status-red); color: #fff; }
+
+/* ==========================================================================
+   MAP VIEWPORT & CANVAS
+   ========================================================================== */
+.map-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  flex: 1;
+  overflow: hidden;
+}
+
+.map-container {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: filter var(--transition-med);
+}
+
+.map-container:active { cursor: grabbing; }
+.map-container.navigation-mode { filter: saturate(1.1) brightness(1.02); }
+
+#gmap-svg { width: 100%; height: 100%; display: block; user-select: none; }
+
+/* ==========================================================================
+   FLOATING ACTION BUTTONS & GOOGLE MAPS CHROME (Layers, Zoom, Watermark)
+   ========================================================================== */
+.floating-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 305px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  transition: bottom var(--transition-spring);
+}
+
+.fab-btn {
+  width: 38px;
+  height: 38px;
+  background: var(--surface);
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: transform var(--transition-spring), background-color var(--transition-fast), box-shadow var(--transition-med), color var(--transition-fast);
+  position: relative;
+  overflow: hidden;
+}
+
+.fab-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.28);
+  color: var(--text-primary);
+  background: var(--surface-alt);
+}
+
+.fab-btn:active { transform: scale(0.92); }
+
+.fab-btn.active {
+  background: var(--primary-light);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.fab-group {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.28);
+  overflow: hidden;
+}
+
+.fab-group .fab-btn {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  height: 36px;
+  width: 38px;
+}
+
+.fab-group .fab-btn:hover { transform: none; background: var(--surface-alt); }
+
+.fab-divider { height: 1px; background: var(--border); }
+.fab-blue { fill: var(--primary); }
+
+.live-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-green);
+  box-shadow: 0 0 0 2px var(--surface);
+  animation: pulseLive 1.5s infinite;
+}
+
+@keyframes pulseLive {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(15,157,88,0.7); }
+  70% { transform: scale(1.1); box-shadow: 0 0 0 7px rgba(15,157,88,0); }
+  100% { transform: scale(0.95); }
+}
+
+/* Google Maps Bottom-Left Layers Widget */
+.gmap-layers-wrap {
+  position: absolute;
+  left: 12px;
+  bottom: 305px;
+  z-index: 42;
+  transition: bottom var(--transition-spring), left var(--transition-spring);
+}
+
+.layers-thumb-btn {
+  width: 72px;
+  height: 72px;
+  padding: 3px;
+  background: #ffffff;
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.32);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.layers-thumb-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+}
+
+.layers-thumb-preview {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  background:
+    radial-gradient(circle at 28% 35%, #4a6e42 0%, transparent 45%),
+    radial-gradient(circle at 75% 70%, #2d4c2b 0%, transparent 50%),
+    linear-gradient(135deg, #274429 0%, #3a5a38 45%, #1e4259 100%);
+  position: relative;
+}
+
+body.map-layer-satellite .layers-thumb-preview {
+  background:
+    linear-gradient(125deg, #d6efd8 0%, #f1f3f4 45%, #9bd3f5 70%, #f1f3f4 100%);
+}
+
+.layers-thumb-label {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  padding: 4px 4px 3px;
+  background: linear-gradient(to top, rgba(0,0,0,0.78), rgba(0,0,0,0.2), transparent);
+  color: #ffffff;
+  border-bottom-left-radius: 7px;
+  border-bottom-right-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+}
+
+.layers-mini-ico {
+  width: 13px;
+  height: 13px;
+  fill: #ffffff;
+  flex-shrink: 0;
+}
+
+.layers-popover {
+  position: absolute;
+  left: 0;
+  bottom: 82px;
+  width: 246px;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: var(--shadow-xl);
+  border: 1px solid var(--border);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: fadeInUp 0.2s var(--transition-spring);
+}
+
+.layers-popover-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.layers-options-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.layer-opt-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  padding: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-family: inherit;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.layer-opt-btn.active {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+  background: var(--primary-light);
+}
+
+.layer-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  display: block;
+}
+
+.swatch-default {
+  background: linear-gradient(135deg, #f1f3f4 35%, #d6efd8 35%, #d6efd8 65%, #9dd4f5 65%);
+}
+
+.swatch-satellite {
+  background: linear-gradient(135deg, #274429 45%, #3a5a38 75%, #193e5a 100%);
+}
+
+.swatch-traffic {
+  background: linear-gradient(135deg, #f1f3f4 0%, #0f9d58 40%, #f29900 70%, #d93025 100%);
+}
+
+.layers-legend-mini {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.gmap-watermark {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 298px;
+  z-index: 30;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.2px;
+  color: rgba(60, 64, 67, 0.78);
+  text-shadow: 0 0 4px rgba(255,255,255,0.95), 0 0 8px rgba(255,255,255,0.95);
+  pointer-events: none;
+  transition: bottom var(--transition-spring), left var(--transition-spring);
+}
+
+body.map-layer-satellite .gmap-watermark {
+  color: rgba(255,255,255,0.9);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.85);
+}
+
+/* Desktop Sidebar Collapse Handle */
+.sidebar-collapse-btn {
+  display: none;
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.pin-green { background: var(--status-green); }
+.pin-red { background: var(--status-red); }
+.pin-orange { background: var(--status-amber); }
+.pin-blue { background: var(--primary); }
+
+/* ==========================================================================
+   BOTTOM SHEET / DRAWER
+   ========================================================================== */
+.bottom-sheet {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  background: var(--surface);
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
+  box-shadow: 0 -4px 20px rgba(0,0,0,0.12);
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--transition-spring), height var(--transition-spring);
+  max-height: 88vh;
+  height: 290px;
+  padding-bottom: var(--safe-bottom);
+}
+
+.sheet-drag-area {
+  padding: 10px 0 4px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheet-drag-area:active { cursor: grabbing; }
+
+.sheet-drag-handle {
+  width: 36px;
+  height: 4px;
+  background: var(--border);
+  border-radius: var(--radius-pill);
+  transition: background var(--transition-fast), width var(--transition-fast);
+}
+
+.sheet-drag-area:hover .sheet-drag-handle {
+  background: var(--text-tertiary);
+  width: 48px;
+}
+
+.sheet-nav-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0 8px;
+}
+
+.sheet-tab {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+  transition: color var(--transition-med);
+}
+
+.sheet-tab .tab-icon { width: 20px; height: 20px; fill: currentColor; }
+.sheet-tab:hover { color: var(--primary); }
+
+.sheet-tab.active {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.sheet-tab.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 15%;
+  right: 15%;
+  height: 3px;
+  background: var(--primary);
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+  animation: tabSlide 0.2s var(--transition-spring);
+}
+
+@keyframes tabSlide {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.sheet-content-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px;
+  scroll-behavior: smooth;
+}
+
+.sheet-content-scroll::-webkit-scrollbar { width: 4px; }
+.sheet-content-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.tab-pane { display: none; animation: tabFadeIn 0.2s ease; }
+.tab-pane.active { display: block; }
+
+@keyframes tabFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   TAB 1: ROUTE & RECOMMENDATION
+   ========================================================================== */
+.route-summary-card { display: flex; flex-direction: column; gap: 12px; }
+
+.origin-target-row {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  background: var(--surface-alt);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  transition: border-color var(--transition-med);
+}
+
+.origin-target-row:hover { border-color: var(--primary); }
+
+.loc-dots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+  gap: 2px;
+}
+
+.dot-origin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px rgba(26,115,232,0.2);
+  flex-shrink: 0;
+}
+
+.dot-line { flex: 1; width: 2px; background: var(--border); min-height: 8px; }
+
+.dot-dest {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--status-green);
+  box-shadow: 0 0 0 3px rgba(15,157,88,0.2);
+  flex-shrink: 0;
+}
+
+.loc-texts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: center;
+}
+
+.loc-line { display: flex; align-items: center; gap: 6px; }
+.loc-label { font-size: 11px; color: var(--text-secondary); width: 90px; flex-shrink: 0; }
+
+.inline-select {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  outline: none;
+  cursor: pointer;
+  flex: 1;
+  transition: border-color var(--transition-fast);
+}
+
+.inline-select:focus { border-color: var(--primary); }
+.loc-val { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.loc-val.highlight { color: var(--nav-green-dark); }
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.metric-card {
+  background: var(--surface-alt);
+  padding: 10px 6px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  transition: all var(--transition-med);
+  cursor: default;
+}
+
+.metric-card:hover {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.metric-num {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.metric-unit { font-size: 10px; color: var(--text-secondary); }
+.metric-sub { font-size: 9px; color: var(--text-tertiary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.alert-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--status-amber-bg);
+  border: 1px solid var(--status-amber);
+  color: #795548;
+  font-size: 12px;
+  animation: shakeAlert 0.4s ease;
+}
+
+@keyframes shakeAlert {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.cta-actions-row { display: flex; gap: 8px; }
+
+.btn-primary-nav {
+  flex: 2;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-hover) 100%);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-pill);
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(26,115,232,0.4);
+  transition: all var(--transition-spring);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary-nav::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  background: rgba(255,255,255,0.3);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: width 0.4s ease, height 0.4s ease;
+}
+
+.btn-primary-nav:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(26,115,232,0.5);
+}
+
+.btn-primary-nav:hover::before { width: 300px; height: 300px; }
+.btn-primary-nav:active { transform: scale(0.97) translateY(0); }
+.btn-primary-nav:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-secondary {
+  flex: 1;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-radius: var(--radius-pill);
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-med);
+}
+
+.btn-secondary:hover { background: var(--border); transform: translateY(-1px); }
+.btn-secondary:active { transform: scale(0.97); }
+
+.svg-btn { width: 18px; height: 18px; fill: currentColor; }
+
+/* Turn by Turn Preview */
+.directions-preview {
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.directions-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.algorithm-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-light);
+  color: var(--primary);
+  animation: fadeInUp 0.3s ease;
+}
+
+.steps-list { display: flex; flex-direction: column; gap: 6px; }
+
+.step-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  transition: all var(--transition-fast);
+  cursor: default;
+}
+
+.step-row:hover { border-color: var(--primary); background: var(--primary-light); }
+.step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.step-row:hover .step-num { background: var(--primary); color: #fff; }
+.step-content { flex: 1; }
+.step-text { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+.step-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+
+/* ==========================================================================
+   TAB 2: STATIONS LIST
+   ========================================================================== */
+.stations-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.sub-heading { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+
+.btn-text {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  transition: background var(--transition-fast);
+}
+
+.btn-text:hover { background: var(--primary-light); }
+
+.station-cards-list { display: flex; flex-direction: column; gap: 10px; }
+
+.station-card-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: all var(--transition-spring);
+}
+
+.station-card-item:hover {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.station-card-item.selected {
+  border: 2px solid var(--primary);
+  background: var(--primary-light);
+  box-shadow: 0 0 0 4px rgba(26,115,232,0.1);
+}
+
+.station-card-item.unreachable { opacity: 0.65; border-style: dashed; }
+
+.st-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.st-card-title { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.st-card-type { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+.badge-pill {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+  animation: fadePop 0.3s var(--transition-spring);
+}
+
+@keyframes fadePop {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.badge-green { background: var(--status-green-bg); color: var(--status-green); }
+.badge-red { background: var(--status-red-bg); color: var(--status-red); }
+.badge-amber { background: var(--status-amber-bg); color: var(--status-amber); }
+
+.st-card-info-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.st-card-actions { display: flex; gap: 8px; margin-top: 2px; }
+
+.btn-small {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-family: inherit;
+}
+
+.btn-small:hover { background: var(--border); transform: translateY(-1px); }
+.btn-small.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-small.primary:hover { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 3px 8px rgba(26,115,232,0.4); }
+
+/* ==========================================================================
+   TAB 3: BATTERY & VEHICLE
+   ========================================================================== */
+.card-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.box-title { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+
+.veh-type-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.veh-option input { display: none; }
+
+.veh-card {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  background: var(--surface-alt);
+  transition: all var(--transition-spring);
+}
+
+.veh-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.veh-option input:checked + .veh-card {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  box-shadow: 0 0 0 3px rgba(26,115,232,0.15);
+}
+
+.veh-icon {
+  font-size: 26px;
+  transition: transform var(--transition-spring);
+}
+
+.veh-card:hover .veh-icon { transform: scale(1.2) rotate(-5deg); }
+
+.veh-meta { display: flex; flex-direction: column; }
+.veh-meta strong { font-size: 12px; color: var(--text-primary); }
+.veh-meta span { font-size: 10px; color: var(--text-secondary); }
+
+.battery-gauge-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bat-gauge-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.bat-percentage {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--status-green);
+  transition: color var(--transition-med);
+}
+
+.bat-progress-bar {
+  height: 14px;
+  background: var(--border);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.bat-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--status-green), #34d399);
+  transition: width 0.4s var(--transition-spring), background-color 0.3s ease;
+  border-radius: var(--radius-pill);
+  position: relative;
+  overflow: hidden;
+}
+
+.bat-progress-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  animation: shimmer 2s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+.slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+  height: 6px;
+  cursor: pointer;
+}
+
+.preset-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.preset-pill {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-family: inherit;
+}
+
+.preset-pill:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); transform: translateY(-1px); }
+.preset-pill:active { transform: scale(0.95); }
+
+.bat-range-info {
+  font-size: 12px;
+  color: var(--text-primary);
+  text-align: center;
+  padding-top: 4px;
+  font-weight: 500;
+}
+
+.charge-simulator-box { }
+
+.btn-charge-now {
+  width: 100%;
+  padding: 13px;
+  background: linear-gradient(135deg, var(--nav-green), var(--nav-green-dark));
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(15,157,88,0.4);
+  transition: all var(--transition-spring);
+  font-family: inherit;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-charge-now::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,0);
+  transition: background var(--transition-fast);
+}
+
+.btn-charge-now:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(15,157,88,0.5);
+}
+
+.btn-charge-now:hover::after { background: rgba(255,255,255,0.1); }
+.btn-charge-now:active { transform: scale(0.97); }
+
+/* ==========================================================================
+   TAB 4: SETTINGS
+   ========================================================================== */
+.settings-page { gap: 14px; }
+
+.setting-item { display: flex; flex-direction: column; gap: 6px; }
+.setting-item label { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.setting-item small { font-size: 11px; color: var(--text-tertiary); }
+
+.form-select {
+  width: 100%;
+  height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  cursor: pointer;
+}
+
+.form-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,115,232,0.15); }
+
+.stat-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.stat-row { display: flex; justify-content: space-between; }
+.stat-row strong { color: var(--primary); }
+
+.actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-pill);
+  height: 42px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  transition: all var(--transition-spring);
+  box-shadow: 0 2px 6px rgba(26,115,232,0.3);
+}
+
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26,115,232,0.4); }
+.btn-primary:active { transform: scale(0.97); }
+
+/* ==========================================================================
+   MODALS
+   ========================================================================== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: modalBgFade 0.25s ease;
+}
+
+@keyframes modalBgFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-card {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 90vh;
+  animation: modalSlide var(--transition-spring);
+}
+
+@keyframes modalSlide {
+  from { opacity: 0; transform: scale(0.9) translateY(20px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-header {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-title { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.modal-subtitle { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+.modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-hint { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+
+.station-slots-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.slot-item-card {
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: all var(--transition-spring);
+}
+
+.slot-item-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.slot-item-card:active { transform: scale(0.95); }
+.slot-item-card.free { border-color: var(--status-green); background: var(--status-green-bg); }
+.slot-item-card.occupied { border-color: var(--status-red); background: var(--status-red-bg); }
+.slot-item-card.maintenance { border-color: var(--status-amber); background: var(--status-amber-bg); }
+
+.slot-num-title { font-size: 12px; font-weight: 700; display: flex; justify-content: space-between; }
+.slot-kw { font-size: 11px; color: var(--text-secondary); }
+.slot-status-label { font-size: 11px; font-weight: 700; }
+
+.quick-batch-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.batch-btns { display: flex; gap: 8px; }
+
+.batch-btn {
+  flex: 1;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all var(--transition-fast);
+}
+
+.batch-btn:hover { transform: translateY(-1px); }
+.batch-btn.green { background: var(--status-green-bg); color: var(--status-green); border-color: var(--status-green); }
+.batch-btn.green:hover { background: var(--status-green); color: #fff; }
+.batch-btn.red { background: var(--status-red-bg); color: var(--status-red); border-color: var(--status-red); }
+.batch-btn.red:hover { background: var(--status-red); color: #fff; }
+
+.modal-footer {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Charging Modal */
+.charging-card { text-align: center; padding: 24px; align-items: center; }
+
+.charging-animation-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 16px 0;
+}
+
+.charging-ring {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 5px solid var(--status-green-bg);
+  border-top-color: var(--status-green);
+  display: grid;
+  place-items: center;
+  animation: spinRing 0.9s linear infinite;
+  box-shadow: 0 0 20px rgba(15,157,88,0.3);
+}
+
+@keyframes spinRing {
+  to { transform: rotate(360deg); }
+}
+
+.charging-bolt {
+  font-size: 38px;
+  animation: pulseBolt 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes pulseBolt {
+  from { transform: scale(0.9); opacity: 0.8; }
+  to { transform: scale(1.2); opacity: 1; }
+}
+
+.charging-pct {
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--status-green);
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+  transition: color var(--transition-med);
+}
+
+.charging-status-text { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+
+.charging-specs {
+  display: flex;
+  width: 100%;
+  justify-content: space-around;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin: 12px 0;
+}
+
+.spec-col { display: flex; flex-direction: column; }
+.spec-label { font-size: 11px; color: var(--text-secondary); }
+.spec-val { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+
+.charging-footer { width: 100%; }
+.charging-footer .btn-primary { width: 100%; }
+
+/* Guide Modal */
+.guide-content { gap: 16px; }
+
+.guide-step {
+  display: flex;
+  gap: 12px;
+  animation: fadeInUp 0.3s ease backwards;
+}
+
+.guide-step:nth-child(1) { animation-delay: 0.05s; }
+.guide-step:nth-child(2) { animation-delay: 0.1s; }
+.guide-step:nth-child(3) { animation-delay: 0.15s; }
+.guide-step:nth-child(4) { animation-delay: 0.2s; }
+
+.step-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  color: #fff;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(26,115,232,0.3);
+}
+
+.step-text strong { font-size: 13px; color: var(--text-primary); }
+.step-text p { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+
+/* Mobile Connect Modal */
+.mobile-connect-body { align-items: center; text-align: center; }
+
+.qr-box-wrap {
+  background: #ffffff;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: inline-block;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--transition-med);
+}
+
+.qr-box-wrap:hover { box-shadow: var(--shadow-md); }
+
+#app-qr-canvas {
+  display: block;
+  width: 200px;
+  height: 200px;
+  image-rendering: pixelated;
+}
+
+.mobile-url-pill {
+  width: 100%;
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1.5px solid var(--primary);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  transition: all var(--transition-fast);
+}
+
+.mobile-url-pill:focus {
+  box-shadow: 0 0 0 3px rgba(26,115,232,0.2);
+}
+
+.mobile-url-status {
+  width: 100%;
+  font-size: 11.5px;
+  color: var(--status-amber);
+  background: var(--status-amber-bg);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.mobile-connect-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+
+.mobile-ip-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.mobile-ip-row select {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-family: inherit;
+}
+
+/* ==========================================================================
+   TOAST NOTIFICATIONS
+   ========================================================================== */
+.toast-container {
+  position: fixed;
+  top: calc(70px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  width: 90%;
+  max-width: 380px;
+}
+
+.toast {
+  background: #323232;
+  color: #fff;
+  padding: 11px 16px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-xl);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: toastIn 0.35s var(--transition-spring);
+  font-weight: 500;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-12px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.toast.closing {
+  animation: toastOut 0.3s ease forwards;
+}
+
+@keyframes toastOut {
+  to { opacity: 0; transform: translateY(-8px) scale(0.9); }
+}
+
+/* ==========================================================================
+   PHONE PREVIEW MODE
+   ========================================================================== */
+body.phone-preview-mode {
+  background: #15181f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+body.phone-preview-mode .app-container {
+  width: 393px;
+  height: min(852px, calc(100vh - 32px));
+  border-radius: 42px;
+  border: 12px solid #1c1f26;
+  box-shadow: 0 30px 80px rgba(0,0,0,0.7), inset 0 0 0 1px rgba(255,255,255,0.08);
+  overflow: hidden;
+}
+
+/* Notch for phone preview */
+body.phone-preview-mode .app-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 120px;
+  height: 32px;
+  background: #1c1f26;
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
+  z-index: 999;
+}
+
+/* ==========================================================================
+   DESKTOP SIDEBAR MODE (>= 768px)
+   ========================================================================== */
+@media (min-width: 768px) {
+  .gmap-topbar {
+    left: 16px;
+    top: 16px;
+    max-width: 380px;
+  }
+
+  .floating-controls {
+    right: 18px;
+    bottom: 20px;
+    top: auto;
+  }
+
+  .gmap-layers-wrap {
+    left: 414px;
+    bottom: 20px;
+    top: auto;
+  }
+
+  .gmap-watermark {
+    left: calc(50% + 190px);
+    bottom: 12px;
+  }
+
+  .bottom-sheet {
+    top: 108px;
+    left: 16px;
+    bottom: 20px;
+    width: 380px;
+    height: auto;
+    max-height: calc(100vh - 128px);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-xl);
+    overflow: visible;
+  }
+
+  .sheet-content-scroll {
+    border-bottom-left-radius: var(--radius-lg);
+    border-bottom-right-radius: var(--radius-lg);
+  }
+
+  .sidebar-collapse-btn {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    right: -24px;
+    top: 24px;
+    width: 24px;
+    height: 48px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: none;
+    border-radius: 0 8px 8px 0;
+    box-shadow: 2px 1px 6px rgba(0,0,0,0.16);
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 11px;
+    transition: background var(--transition-fast), color var(--transition-fast);
+  }
+
+  .sidebar-collapse-btn:hover {
+    background: var(--surface-alt);
+    color: var(--primary);
+  }
+
+  body.sidebar-collapsed .bottom-sheet {
+    transform: translateX(-396px);
+  }
+
+  body.sidebar-collapsed .sidebar-collapse-btn {
+    transform: rotate(180deg);
+    right: -34px;
+    border-left: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  body.sidebar-collapsed .gmap-layers-wrap {
+    left: 18px;
+  }
+
+  body.sidebar-collapsed .gmap-watermark {
+    left: 50%;
+  }
+
+  body.sidebar-collapsed .nav-hud {
+    left: 416px;
+  }
+
+  .sheet-drag-area { display: none; }
+
+  .nav-hud {
+    top: 16px;
+    left: 414px;
+    right: 18px;
+    max-width: none;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  /* Fancy desktop hover on nav hud */
+  .nav-hud:hover { box-shadow: var(--shadow-xl); }
+
+  /* Phone preview mode on desktop */
+  body.phone-preview-mode .gmap-topbar {
+    left: 12px;
+    right: 12px;
+    top: 44px;
+    max-width: none;
+  }
+
+  body.phone-preview-mode .bottom-sheet {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 290px;
+    max-height: 82%;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    transform: none;
+    overflow: hidden;
+  }
+
+  body.phone-preview-mode .sidebar-collapse-btn { display: none; }
+  body.phone-preview-mode .sheet-drag-area { display: flex; }
+
+  body.phone-preview-mode .floating-controls {
+    right: 12px;
+    bottom: 305px;
+    top: auto;
+  }
+
+  body.phone-preview-mode .gmap-layers-wrap {
+    left: 12px;
+    bottom: 305px;
+    top: auto;
+  }
+
+  body.phone-preview-mode .gmap-watermark {
+    left: 50%;
+    bottom: 298px;
+  }
+
+  body.phone-preview-mode .nav-hud {
+    top: 44px;
+    left: 0;
+    right: 0;
+    max-width: none;
+    border-radius: 0;
+  }
+}
+
+/* ==========================================================================
+   UTILITY
+   ========================================================================== */
+.hidden { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div id="app" class="app-container">
+
+    <!-- TOP SEARCH & FILTER BAR (Google Maps style) -->
+    <header class="gmap-topbar" id="gmap-topbar">
+      <div class="search-box card-shadow">
+        <button type="button" class="icon-btn search-lead-btn" id="btn-menu-guide" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn">
+          <svg viewBox="0 0 24 24" class="svg-icon"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+        </button>
+        <div class="search-input-wrapper">
+          <input type="text" id="station-search" placeholder="Tìm trạm sạc, địa điểm hoặc giao lộ..." autocomplete="off">
+        </div>
+        <button type="button" class="icon-btn" id="btn-quick-battery" title="Cài đặt pin" aria-label="Pin">
+          <div class="battery-chip-mini" id="mini-battery-indicator">
+            <span class="bat-icon">⚡</span>
+            <span id="mini-bat-val">45%</span>
+          </div>
+        </button>
+        <button type="button" class="icon-btn" id="btn-quick-vehicle" title="Đổi loại xe" aria-label="Đổi xe">
+          <span id="veh-badge-icon">🚗</span>
+        </button>
+        <button type="button" class="icon-btn" id="btn-mobile-connect" title="Mở trên điện thoại (QR)" aria-label="Mở trên điện thoại">
+          <span>📱</span>
+        </button>
+      </div>
+
+      <!-- Quick Filter Chips -->
+      <div class="chips-scroll-container">
+        <div class="chips-bar" id="filter-chips">
+          <button type="button" class="filter-chip active" data-filter="all">Tất cả</button>
+          <button type="button" class="filter-chip" data-filter="available">
+            <span class="chip-dot dot-green"></span>Còn chỗ trống
+          </button>
+          <button type="button" class="filter-chip" data-filter="fast">
+            <span class="chip-icon">⚡</span>Sạc nhanh (≥50kW)
+          </button>
+          <button type="button" class="filter-chip" data-filter="in-range">
+            <span class="chip-icon">🔋</span>Trong tầm pin
+          </button>
+          <button type="button" class="filter-chip" id="chip-mode-toggle" title="Đổi cách tính trọng số">
+            <span class="chip-icon">🛣️</span><span id="chip-mode-text">Khoảng cách</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ACTIVE NAVIGATION HUD (Google Maps Turn-by-Turn mode) -->
+    <div class="nav-hud hidden" id="nav-hud">
+      <div class="nav-header-green">
+        <div class="nav-turn-icon" id="nav-turn-icon">
+          <svg viewBox="0 0 24 24" class="svg-turn"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg>
+        </div>
+        <div class="nav-direction-text">
+          <div class="nav-main-action" id="nav-main-action">Sau 1.2 km, rẽ vào Trạm S1</div>
+          <div class="nav-sub-action" id="nav-sub-action">Hướng về Landmark 81</div>
+        </div>
+        <button type="button" class="nav-close-btn" id="nav-btn-close" aria-label="Dừng điều hướng">✕</button>
+      </div>
+      <div class="nav-bottom-strip">
+        <div class="nav-metric">
+          <span class="nav-val" id="nav-eta">4</span>
+          <span class="nav-lbl">phút</span>
+        </div>
+        <div class="nav-divider"></div>
+        <div class="nav-metric">
+          <span class="nav-val" id="nav-dist">2.4</span>
+          <span class="nav-lbl">km</span>
+        </div>
+        <div class="nav-divider"></div>
+        <div class="nav-metric">
+          <span class="nav-val" id="nav-arrival-bat">38%</span>
+          <span class="nav-lbl">pin khi đến</span>
+        </div>
+        <div class="nav-controls">
+          <button type="button" class="nav-speed-btn" id="nav-btn-speed" title="Tốc độ mô phỏng">1x</button>
+          <button type="button" class="nav-action-pill danger" id="nav-btn-stop">Dừng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN MAP CANVAS AREA -->
+    <main class="map-viewport" id="map-viewport">
+      <div class="map-container" id="map-container">
+        <!-- SVG Map Rendering (Google Maps Vĩnh Long - Cần Thơ - Trà Vinh style) -->
+        <svg id="gmap-svg" viewBox="0 0 1200 620" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Bản đồ giao thông và trạm sạc"></svg>
+      </div>
+
+      <!-- GOOGLE MAPS BOTTOM-LEFT LAYERS BUTTON & POPOVER -->
+      <div class="gmap-layers-wrap" id="gmap-layers-wrap">
+        <button type="button" class="layers-thumb-btn" id="btn-layers-toggle" title="Đổi lớp bản đồ" aria-label="Lớp bản đồ">
+          <div class="layers-thumb-preview" id="layers-thumb-preview"></div>
+          <div class="layers-thumb-label">
+            <svg viewBox="0 0 24 24" class="layers-mini-ico"><path d="M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/></svg>
+            <span>Lớp bản đồ</span>
+          </div>
+        </button>
+
+        <div class="layers-popover hidden" id="layers-popover">
+          <div class="layers-popover-title">Loại bản đồ</div>
+          <div class="layers-options-row">
+            <button type="button" class="layer-opt-btn active" data-layer="default">
+              <span class="layer-swatch swatch-default"></span>
+              <span>Mặc định</span>
+            </button>
+            <button type="button" class="layer-opt-btn" data-layer="satellite">
+              <span class="layer-swatch swatch-satellite"></span>
+              <span>Vệ tinh</span>
+            </button>
+            <button type="button" class="layer-opt-btn" id="layer-opt-traffic">
+              <span class="layer-swatch swatch-traffic"></span>
+              <span>Giao thông</span>
+            </button>
+          </div>
+          <div class="layers-legend-mini">
+            <div class="legend-item"><span class="legend-swatch pin-green"></span> Trống chỗ</div>
+            <div class="legend-item"><span class="legend-swatch pin-red"></span> Đã đầy</div>
+            <div class="legend-item"><span class="legend-swatch pin-orange"></span> Ngoài tầm pin</div>
+            <div class="legend-item"><span class="legend-swatch pin-blue"></span> Vị trí xe</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- GOOGLE MAPS WATERMARK -->
+      <div class="gmap-watermark" aria-hidden="true">Google Maps</div>
+
+      <!-- MAP FLOATING ACTION BUTTONS (Bottom-Right like Google Maps screenshot) -->
+      <aside class="floating-controls" aria-label="Điều khiển bản đồ">
+        <button type="button" class="fab-btn" id="fab-recenter" title="Định vị về xe của tôi" aria-label="Định vị về xe">
+          <svg viewBox="0 0 24 24" class="svg-icon fab-blue"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+        </button>
+
+        <div class="fab-group">
+          <button type="button" class="fab-btn" id="fab-zoom-in" title="Phóng to" aria-label="Phóng to">
+            <svg viewBox="0 0 24 24" class="svg-icon"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          </button>
+          <div class="fab-divider"></div>
+          <button type="button" class="fab-btn" id="fab-zoom-out" title="Thu nhỏ" aria-label="Thu nhỏ">
+            <svg viewBox="0 0 24 24" class="svg-icon"><path d="M19 13H5v-2h14v2z"/></svg>
+          </button>
+        </div>
+
+        <button type="button" class="fab-btn" id="fab-traffic" title="Bật/Tắt lớp giao thông" aria-label="Lớp giao thông">
+          <svg viewBox="0 0 24 24" class="svg-icon" id="traffic-icon"><path d="M20 10V8h-4V4h-2v4h-4V4H8v4H4v2h4v4H4v2h4v4h2v-4h4v4h2v-4h4v-2h-4v-4h4zm-6 4h-4v-4h4v4z"/></svg>
+        </button>
+
+        <button type="button" class="fab-btn" id="fab-live-sim" title="Mô phỏng IoT xe vào/ra trạm sạc" aria-label="Mô phỏng IoT">
+          <span class="live-dot" id="live-dot"></span>
+          <svg viewBox="0 0 24 24" class="svg-icon"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
+        </button>
+      </aside>
+    </main>
+
+    <!-- BOTTOM SHEET / SIDEBAR (Google Maps Drawer) -->
+    <section class="bottom-sheet" id="bottom-sheet" aria-label="Bảng thông tin chỉ đường">
+      <!-- Desktop drawer collapse toggle -->
+      <button type="button" class="sidebar-collapse-btn" id="btn-collapse-sidebar" title="Thu gọn/Mở bảng điều khiển" aria-label="Thu gọn bảng điều khiển">◀</button>
+      <!-- Drag handle for mobile touch gestures -->
+      <div class="sheet-drag-area" id="sheet-drag-area">
+        <div class="sheet-drag-handle"></div>
+      </div>
+
+      <!-- TAB NAVIGATION BAR -->
+      <nav class="sheet-nav-tabs">
+        <button type="button" class="sheet-tab active" data-tab="route">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+          <span>Đề xuất</span>
+        </button>
+        <button type="button" class="sheet-tab" data-tab="stations">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>
+          <span>Trạm sạc (<span id="tab-stations-count">5</span>)</span>
+        </button>
+        <button type="button" class="sheet-tab" data-tab="battery">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></svg>
+          <span>Pin & Xe</span>
+        </button>
+        <button type="button" class="sheet-tab" data-tab="settings">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+          <span>Cài đặt</span>
+        </button>
+      </nav>
+
+      <!-- SHEET CONTENT TABS -->
+      <div class="sheet-content-scroll" id="sheet-scroll-body">
+        
+        <!-- TAB 1: ROUTE & RECOMMENDATION (Default Google Maps Route Card) -->
+        <div class="tab-pane active" id="tab-pane-route">
+          <div class="route-summary-card" id="route-summary-card">
+            <!-- Header with current origin & target station -->
+            <div class="origin-target-row">
+              <div class="loc-dots">
+                <span class="dot-origin"></span>
+                <span class="dot-line"></span>
+                <span class="dot-dest"></span>
+              </div>
+              <div class="loc-texts">
+                <div class="loc-line">
+                  <span class="loc-label">Điểm xuất phát:</span>
+                  <select id="select-start-node" class="inline-select" aria-label="Chọn điểm xuất phát"></select>
+                </div>
+                <div class="loc-line">
+                  <span class="loc-label">Trạm đích đến:</span>
+                  <span class="loc-val highlight" id="dest-station-name">Trạm S2 - Cầu Kè (QL54)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick metrics banner -->
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <span class="metric-num" id="metric-dist">2.4</span>
+                <span class="metric-unit">km</span>
+                <span class="metric-sub">Khoảng cách</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-num" id="metric-time">5</span>
+                <span class="metric-unit">phút</span>
+                <span class="metric-sub">Thời gian dự kiến</span>
+              </div>
+              <div class="metric-card">
+                <span class="metric-num" id="metric-bat-left">38%</span>
+                <span class="metric-unit">pin</span>
+                <span class="metric-sub">Pin khi đến nơi</span>
+              </div>
+              <div class="metric-card" id="metric-slot-card">
+                <span class="metric-num" id="metric-slots">3/4</span>
+                <span class="metric-unit">trống</span>
+                <span class="metric-sub" id="metric-slot-status">Còn chỗ</span>
+              </div>
+            </div>
+
+            <!-- Warning notice if battery is critical or station full -->
+            <div class="alert-box hidden" id="route-alert-box">
+              <span class="alert-icon">⚠️</span>
+              <span class="alert-text" id="route-alert-text"></span>
+            </div>
+
+            <!-- Primary Action Buttons (Google Maps blue CTA) -->
+            <div class="cta-actions-row">
+              <button type="button" class="btn-primary-nav" id="btn-start-nav">
+                <svg viewBox="0 0 24 24" class="svg-btn"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+                <span>Bắt đầu chỉ đường</span>
+              </button>
+              <button type="button" class="btn-secondary" id="btn-view-slots" title="Quản lý trụ sạc tại trạm này">
+                <svg viewBox="0 0 24 24" class="svg-btn"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+                <span>Xem trụ sạc</span>
+              </button>
+            </div>
+
+            <!-- Turn by Turn directions preview -->
+            <div class="directions-preview" id="directions-preview-container">
+              <div class="directions-title">
+                <span>Lộ trình chi tiết</span>
+                <span class="algorithm-badge" id="alg-badge-name">A* Algorithm</span>
+              </div>
+              <div class="steps-list" id="turn-steps-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: STATIONS LIST WITH REALTIME CAPACITY / SLOTS -->
+        <div class="tab-pane" id="tab-pane-stations">
+          <div class="stations-toolbar">
+            <span class="sub-heading">Danh sách trạm sạc & Cổng sạc</span>
+            <button type="button" class="btn-text" id="btn-open-add-sim" title="Mô phỏng ngẫu nhiên">⚡ Cập nhật tự động</button>
+          </div>
+          <div class="station-cards-list" id="station-cards-container"></div>
+        </div>
+
+        <!-- TAB 3: BATTERY & VEHICLE STATUS -->
+        <div class="tab-pane" id="tab-pane-battery">
+          <div class="battery-page card-box">
+            <h3 class="box-title">Tình trạng pin & Phương tiện</h3>
+            
+            <!-- Vehicle Selector -->
+            <div class="veh-type-selector">
+              <label class="veh-option" id="veh-opt-car">
+                <input type="radio" name="veh-radio" value="car" checked>
+                <div class="veh-card">
+                  <div class="veh-icon">🚗</div>
+                  <div class="veh-meta">
+                    <strong>Ô tô điện (EV)</strong>
+                    <span>Tầm pin đầy: 150 km · 60 kWh</span>
+                  </div>
+                </div>
+              </label>
+
+              <label class="veh-option" id="veh-opt-robot">
+                <input type="radio" name="veh-radio" value="robot">
+                <div class="veh-card">
+                  <div class="veh-icon">🤖</div>
+                  <div class="veh-meta">
+                    <strong>Robot tự hành</strong>
+                    <span>Tầm pin đầy: 40 km · 5 kWh</span>
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <!-- Battery Level Slider & Gauge -->
+            <div class="battery-gauge-card">
+              <div class="bat-gauge-header">
+                <span>Mức pin hiện tại</span>
+                <span class="bat-percentage" id="bat-display-pct">45%</span>
+              </div>
+
+              <div class="bat-progress-bar">
+                <div class="bat-progress-fill" id="bat-fill" style="width: 45%;"></div>
+              </div>
+
+              <div class="slider-row">
+                <input type="range" id="bat-slider" min="5" max="100" value="45" step="1" aria-label="Mức pin (%)">
+              </div>
+
+              <!-- Quick Presets -->
+              <div class="preset-pills">
+                <button type="button" class="preset-pill" data-pct="10">🔴 10% (Cạn)</button>
+                <button type="button" class="preset-pill" data-pct="25">🟠 25% (Yếu)</button>
+                <button type="button" class="preset-pill" data-pct="50">🟢 50%</button>
+                <button type="button" class="preset-pill" data-pct="85">🟢 85%</button>
+                <button type="button" class="preset-pill" data-pct="100">⚡ 100% (Đầy)</button>
+              </div>
+
+              <div class="bat-range-info" id="bat-range-display">
+                <span>Tầm hoạt động ước tính: <strong>67.5 km</strong></span>
+              </div>
+            </div>
+
+            <!-- Interactive Recharge Station button -->
+            <div class="charge-simulator-box">
+              <button type="button" class="btn-charge-now" id="btn-quick-recharge">
+                <span>⚡ Cắm sạc nhanh tại chỗ (Nạp 100%)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: SETTINGS & ALGORITHMS -->
+        <div class="tab-pane" id="tab-pane-settings">
+          <div class="settings-page card-box">
+            <h3 class="box-title">Cấu hình thuật toán & Bản đồ</h3>
+
+            <div class="setting-item">
+              <label for="select-algorithm">Thuật toán tìm đường</label>
+              <select id="select-algorithm" class="form-select">
+                <option value="a" selected>A* (A-Star) với hàm Heuristic Euclid</option>
+                <option value="d">Dijkstra (Tìm đường ngắn nhất cổ điển)</option>
+              </select>
+              <small>A* tối ưu hướng đi nhanh hơn tới các trạm mục tiêu.</small>
+            </div>
+
+            <div class="setting-item">
+              <label for="select-weight-mode">Trọng số các cạnh đồ thị</label>
+              <select id="select-weight-mode" class="form-select">
+                <option value="d" selected>Khoảng cách thuần túy (km)</option>
+                <option value="c">Chi phí tổng hợp (km × mật độ kẹt xe)</option>
+              </select>
+            </div>
+
+            <div class="setting-item">
+              <div class="stat-box">
+                <div class="stat-row">
+                  <span>Số đỉnh duyệt (Dijkstra):</span>
+                  <strong id="stat-dijkstra-nodes">-</strong>
+                </div>
+                <div class="stat-row">
+                  <span>Số đỉnh duyệt (A*):</span>
+                  <strong id="stat-astar-nodes">-</strong>
+                </div>
+                <div class="stat-row">
+                  <span>Đỉnh xuất phát:</span>
+                  <strong id="stat-start-name">-</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-item actions-grid">
+              <button type="button" class="btn-secondary" id="btn-reset-all">Đặt lại mặc định</button>
+              <button type="button" class="btn-primary" id="btn-open-user-guide">Hướng dẫn chi tiết</button>
+            </div>
+            <div class="setting-item">
+              <button type="button" class="btn-secondary" id="btn-settings-mobile">📱 Lấy mã QR / Mở trên điện thoại</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- MODAL: MANAGE & UPDATE STATION SLOTS (Trống / Đầy) -->
+    <div class="modal-overlay hidden" id="modal-station-slots" role="dialog" aria-modal="true" aria-labelledby="modal-slot-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title" id="modal-slot-title">Quản lý trụ sạc</h3>
+            <span class="modal-subtitle" id="modal-slot-subtitle">Trạm VinFast S1</span>
+          </div>
+          <button type="button" class="icon-btn" id="modal-slot-close" aria-label="Đóng">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <p class="modal-hint">Nhấp vào từng cổng sạc để chuyển đổi trạng thái (Trống / Đang sạc / Bảo trì), hoặc cập nhật nhanh toàn bộ trạm bên dưới.</p>
+          
+          <div class="station-slots-grid" id="modal-slots-container">
+            <!-- Dynamic slots rendered here -->
+          </div>
+
+          <div class="quick-batch-actions">
+            <span>Cập nhật nhanh:</span>
+            <div class="batch-btns">
+              <button type="button" class="batch-btn green" id="btn-batch-free">🟢 Đặt tất cả TRỐNG</button>
+              <button type="button" class="batch-btn red" id="btn-batch-full">🔴 Đặt tất cả ĐẦY</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="modal-slot-cancel">Đóng</button>
+          <button type="button" class="btn-primary" id="modal-slot-apply-nav">Chỉ đường đến trạm này</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: CHARGING COMPLETE & RECHARGE ANIMATION -->
+    <div class="modal-overlay hidden" id="modal-charging" role="dialog" aria-modal="true">
+      <div class="modal-card charging-card">
+        <div class="charging-animation-box">
+          <div class="charging-ring">
+            <span class="charging-bolt">⚡</span>
+          </div>
+          <div class="charging-pct" id="charging-live-pct">45%</div>
+          <div class="charging-status-text" id="charging-status-text">Đang cắm sạc siêu nhanh CCS2 150 kW...</div>
+        </div>
+
+        <div class="charging-specs">
+          <div class="spec-col">
+            <span class="spec-label">Công suất</span>
+            <span class="spec-val" id="charge-kw-val">150 kW</span>
+          </div>
+          <div class="spec-col">
+            <span class="spec-label">Điện áp</span>
+            <span class="spec-val">800 V</span>
+          </div>
+          <div class="spec-col">
+            <span class="spec-label">Năng lượng nạp</span>
+            <span class="spec-val" id="charge-kwh-val">+32.4 kWh</span>
+          </div>
+        </div>
+
+        <div class="modal-footer charging-footer">
+          <button type="button" class="btn-primary" id="btn-finish-charge">Rút sạc & Tiếp tục hành trình</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: USER GUIDE / HƯỚNG DẪN SỬ DỤNG -->
+    <div class="modal-overlay hidden" id="modal-guide" role="dialog" aria-modal="true">
+      <div class="modal-card guide-card">
+        <div class="modal-header">
+          <h3 class="modal-title">📖 Hướng dẫn sử dụng ứng dụng</h3>
+          <button type="button" class="icon-btn" id="modal-guide-close" aria-label="Đóng">✕</button>
+        </div>
+        <div class="modal-body guide-content">
+          <div class="guide-step">
+            <div class="step-badge">1</div>
+            <div class="step-text">
+              <strong>Chọn vị trí hiện tại của xe:</strong>
+              <p>Chạm trực tiếp vào bất kỳ đỉnh nào trên bản đồ (Địa điểm, Giao lộ hoặc Trạm sạc) hoặc chọn trong mục "Điểm xuất phát".</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-badge">2</div>
+            <div class="step-text">
+              <strong>Xem đề xuất trạm sạc tốt nhất:</strong>
+              <p>Hệ thống tự động dùng thuật toán <strong>A* hoặc Dijkstra</strong> để tính đường đi ngắn nhất đến trạm sạc <strong>còn cổng trống</strong> và <strong>trong tầm pin</strong>.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-badge">3</div>
+            <div class="step-text">
+              <strong>Cập nhật trạng thái Trống / Đầy của trạm:</strong>
+              <p>Bấm vào bất kỳ trạm sạc nào trên bản đồ hoặc danh sách để quản lý từng trụ sạc (chuyển đổi cổng trống/đầy/bảo trì). Có chế độ <em>"Mô phỏng IoT"</em> tự động cập nhật xe vào ra ngẫu nhiên.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <div class="step-badge">4</div>
+            <div class="step-text">
+              <strong>Bắt đầu chỉ đường & Mô phỏng xe chạy:</strong>
+              <p>Nhấn nút màu xanh <strong>"Bắt đầu chỉ đường"</strong>. Bản đồ chuyển sang giao diện điều hướng Google Maps, xe di chuyển theo lộ trình, pin giảm dần theo quãng đường thực tế và có thể cắm sạc đầy khi đến nơi.</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-primary" id="btn-guide-got-it">Đã hiểu & Bắt đầu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: MOBILE CONNECT & QR CODE -->
+    <div class="modal-overlay hidden" id="modal-mobile-connect" role="dialog" aria-modal="true" aria-labelledby="modal-mobile-title">
+      <div class="modal-card mobile-connect-card">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title" id="modal-mobile-title">📱 Xem trên điện thoại</h3>
+            <span class="modal-subtitle">Quét mã QR khi cùng mạng Wi-Fi</span>
+          </div>
+          <button type="button" class="icon-btn" id="modal-mobile-close" aria-label="Đóng">✕</button>
+        </div>
+        <div class="modal-body mobile-connect-body">
+          <div class="qr-box-wrap">
+            <canvas id="app-qr-canvas" width="200" height="200"></canvas>
+          </div>
+          <div class="mobile-ip-row hidden" id="mobile-ip-row">
+            <label for="mobile-ip-select">Chọn mạng:</label>
+            <select id="mobile-ip-select"></select>
+          </div>
+          <input type="text" readonly class="mobile-url-pill" id="mobile-url-display" value="http://localhost:8080" aria-label="Đường dẫn truy cập web">
+          <div class="mobile-url-status hidden" id="mobile-url-status"></div>
+          <div class="mobile-connect-actions">
+            <button type="button" class="btn-secondary" id="btn-copy-mobile-url">📋 Sao chép link</button>
+            <button type="button" class="btn-primary" id="btn-toggle-phone-frame">📱 Giả lập ĐT tại đây</button>
+          </div>
+          <button type="button" class="btn-secondary" id="btn-export-single-html" style="width:100%;">💾 Xuất 1 file HTML gửi sang điện thoại</button>
+          <p class="modal-hint" style="text-align:left;margin-top:4px;">
+            • Mở trên điện thoại: nối cùng Wi-Fi, bật <code>chay-web.bat</code> rồi quét QR ở trên (hoặc bấm <strong>Xuất 1 file HTML</strong> để gửi sang điện thoại).<br>
+            • <strong>Lưu ý iPhone:</strong> Nếu gửi file qua Zalo/Tệp, bấm nút Chia sẻ góc dưới → chọn <strong>Mở trong Safari / Chrome</strong> (trình xem nhanh của Zalo/Tệp chặn bản đồ).<br>
+            • Xem trên máy tính (Cốc Cốc / Chrome): dùng <code>http://localhost:8080</code> hoặc mở trực tiếp <code>index.html</code>.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  </div>
+
+  <script>window.__SERVER_DATA__ = /*__SERVER_DATA__*/null;</script>
+  <script>
+/**
+ * EV MAPS - GOOGLE MAPS STYLE CHARGING STATION NAVIGATION
+ * Features:
+ * - Weighted Graph with Dijkstra & A* routing
+ * - Real-time Charging Station Slot/Capacity Management (Trống / Đang sạc / Đầy / Bảo trì)
+ * - Battery & Range Management with Consumption Simulation
+ * - Google Maps Style Turn-by-Turn Navigation with Animated Vehicle
+ * - Interactive Map Canvas (Pan, Zoom, Touch, Recenter, Traffic Layer)
+ * - Mobile-first Draggable Bottom Sheet & Modals
+ */
+
+(function () {
+  'use strict';
+
+  // =========================================================================
+  // 1. GRAPH TOPOLOGY & STATION DATA (Vĩnh Long - Cần Thơ - Trà Vinh Google Maps)
+  // =========================================================================
+
+  const MAP_W = 1200;
+  const MAP_H = 620;
+  const PX_PER_KM = 22;
+
+  // Node definitions: [Name, X, Y, Type ('l'=location, 'j'=junction, 's'=station), Address/Desc]
+  const RAW_NODES = [
+    ["Ngã Bảy", 90, 325, "l", "QL1A · TP. Ngã Bảy, Hậu Giang"],
+    ["Kế Sách", 275, 420, "j", "QL1A / DT1 · Kế Sách, Sóc Trăng"],
+    ["An Lạc Thôn", 240, 220, "j", "QL91B · Bờ Tây Sông Hậu"],
+    ["Lục Sĩ Thành", 205, 118, "j", "Cù lao Lục Sĩ Thành, Trà Ôn"],
+    ["Trạm S1 - Trà Ôn", 318, 132, "s", "QL54 · Thị trấn Trà Ôn, Vĩnh Long"],
+    ["Tam Ngãi", 385, 200, "j", "QL54 · Tam Ngãi, Cầu Kè"],
+    ["Trạm S2 - Cầu Kè", 445, 248, "s", "QL54 · Thị trấn Cầu Kè, Trà Vinh"],
+    ["Hiếu Thành", 475, 92, "j", "DT907 · Vũng Liêm, Vĩnh Long"],
+    ["An Trường", 575, 138, "j", "DT911 · Càng Long, Trà Vinh"],
+    ["Trạm S3 - Càng Long", 640, 68, "s", "QL53 · Thị trấn Càng Long, Trà Vinh"],
+    ["Long Đức (KCN)", 785, 108, "l", "QL53 / DT913 · KCN Long Đức, Trà Vinh"],
+    ["Trạm S4 - TP. Trà Vinh", 805, 196, "s", "QL53 / QL60 · Trung tâm TP. Trà Vinh"],
+    ["Châu Thành", 792, 304, "j", "QL53 / QL54 · Châu Thành, Trà Vinh"],
+    ["Trạm S5 - Tiểu Cần", 600, 324, "s", "QL54 / QL60 · Thị trấn Tiểu Cần"],
+    ["Tân Hòa", 542, 405, "j", "QL60 · Tân Hòa, Tiểu Cần"],
+    ["Đại Ngãi", 452, 488, "j", "QL60 / QL91B · Bến phà & Cầu Đại Ngãi"],
+    ["Tập Sơn", 745, 422, "j", "QL54 / DT912 · Tập Sơn, Trà Cú"],
+    ["Trạm S6 - Cầu Ngang", 932, 385, "s", "QL53 · Thị trấn Cầu Ngang, Trà Vinh"],
+    ["Trạm S7 - Trà Cú", 738, 524, "s", "QL54 / DT914 · Thị trấn Trà Cú"],
+    ["Thạnh Phú", 1090, 152, "l", "QL57 · Bờ Đông Sông Cổ Chiên"]
+  ];
+
+  const NODES = RAW_NODES.map(([name, x, y, type, desc]) => ({ name, x, y, type, desc }));
+
+  // Raw Graph Edges [nodeA, nodeB, roadCode, streetName]
+  const RAW_EDGES = [
+    [0, 1, "QL1A", "Quốc lộ 1A"],
+    [0, 2, "QL91B", "Quốc lộ 91B"],
+    [1, 15, "QL60", "Quốc lộ 60"],
+    [2, 15, "QL91B", "Quốc lộ 91B (Nam Sông Hậu)"],
+    [2, 3, "DT904", "Phà Lục Sĩ Thành"],
+    [3, 4, "QL54", "Quốc lộ 54"],
+    [4, 5, "QL54", "Quốc lộ 54"],
+    [4, 7, "DT907", "Đường tỉnh 907"],
+    [5, 6, "QL54", "Quốc lộ 54"],
+    [6, 8, "DT911", "Đường tỉnh 911"],
+    [6, 13, "QL54", "Quốc lộ 54"],
+    [7, 8, "DT907", "Đường tỉnh 907"],
+    [7, 9, "QL53", "Quốc lộ 53"],
+    [8, 9, "DT911", "Đường tỉnh 911"],
+    [8, 11, "QL60", "Quốc lộ 60"],
+    [9, 10, "DT913", "Đường tỉnh 913"],
+    [10, 11, "QL53", "Quốc lộ 53"],
+    [10, 19, "QL57", "Quốc lộ 57 (Qua Cổ Chiên)"],
+    [11, 12, "QL53", "Quốc lộ 53"],
+    [11, 13, "QL60", "Quốc lộ 60"],
+    [12, 13, "DT912", "Đường tỉnh 912"],
+    [12, 16, "QL54", "Quốc lộ 54"],
+    [12, 17, "QL53", "Quốc lộ 53"],
+    [13, 14, "QL60", "Quốc lộ 60"],
+    [13, 16, "DT912", "Đường tỉnh 912"],
+    [14, 15, "QL60", "Quốc lộ 60 (Cầu Đại Ngãi)"],
+    [14, 18, "QL54", "Quốc lộ 54"],
+    [16, 17, "DT912", "Tuyến Cầu Ngang"],
+    [16, 18, "QL54", "Quốc lộ 54"],
+    [17, 18, "QL53", "Quốc lộ 53"]
+  ];
+
+  // Compute edge distances (km) and traffic multipliers
+  const EDGES = RAW_EDGES.map(([a, b, code, street]) => {
+    const dx = NODES[a].x - NODES[b].x;
+    const dy = NODES[a].y - NODES[b].y;
+    const km = Math.round((Math.hypot(dx, dy) / PX_PER_KM) * 10) / 10;
+    const t = 1 + ((a * 7 + b * 3) % 5) * 0.25;
+    return { a, b, code, km: Math.max(1.2, km), t, street };
+  });
+
+  // Graph Adjacency List
+  const ADJ = NODES.map(() => []);
+  EDGES.forEach((e) => {
+    ADJ[e.a].push({ to: e.b, edge: e });
+    ADJ[e.b].push({ to: e.a, edge: e });
+  });
+
+  // =========================================================================
+  // 2. REAL-TIME CHARGING STATION SLOTS & STATE
+  // =========================================================================
+
+  function createDefaultStations() {
+    return {
+      4: {
+        id: 4,
+        name: "Trạm S1 - Trà Ôn",
+        kw: 150,
+        address: "QL54 · Thị trấn Trà Ôn, Vĩnh Long",
+        slots: [
+          { id: 1, kw: 150, status: "free" },
+          { id: 2, kw: 150, status: "occupied", car: "VF 8 (68%)" },
+          { id: 3, kw: 60, status: "free" },
+          { id: 4, kw: 60, status: "free" }
+        ]
+      },
+      6: {
+        id: 6,
+        name: "Trạm S2 - Cầu Kè",
+        kw: 150,
+        address: "QL54 · Thị trấn Cầu Kè, Trà Vinh",
+        slots: [
+          { id: 1, kw: 150, status: "free" },
+          { id: 2, kw: 150, status: "free" },
+          { id: 3, kw: 150, status: "occupied", car: "VF 5 (80%)" },
+          { id: 4, kw: 60, status: "free" }
+        ]
+      },
+      9: {
+        id: 9,
+        name: "Trạm S3 - Càng Long",
+        kw: 60,
+        address: "QL53 · Thị trấn Càng Long, Trà Vinh",
+        slots: [
+          { id: 1, kw: 60, status: "free" },
+          { id: 2, kw: 60, status: "occupied", car: "VF e34 (75%)" },
+          { id: 3, kw: 22, status: "free" }
+        ]
+      },
+      11: {
+        id: 11,
+        name: "Trạm S4 - TP. Trà Vinh",
+        kw: 150,
+        address: "QL53 / QL60 · Trung tâm TP. Trà Vinh",
+        slots: [
+          { id: 1, kw: 150, status: "free" },
+          { id: 2, kw: 150, status: "free" },
+          { id: 3, kw: 150, status: "free" },
+          { id: 4, kw: 150, status: "occupied", car: "Taxi Xanh SM" },
+          { id: 5, kw: 60, status: "free" },
+          { id: 6, kw: 60, status: "free" }
+        ]
+      },
+      13: {
+        id: 13,
+        name: "Trạm S5 - Tiểu Cần",
+        kw: 50,
+        address: "QL54 / QL60 · Thị trấn Tiểu Cần, Trà Vinh",
+        slots: [
+          { id: 1, kw: 50, status: "free" },
+          { id: 2, kw: 50, status: "occupied", car: "Ioniq 5 (88%)" },
+          { id: 3, kw: 50, status: "free" }
+        ]
+      },
+      17: {
+        id: 17,
+        name: "Trạm S6 - Cầu Ngang",
+        kw: 50,
+        address: "QL53 · Thị trấn Cầu Ngang, Trà Vinh",
+        slots: [
+          { id: 1, kw: 50, status: "free" },
+          { id: 2, kw: 22, status: "maintenance" },
+          { id: 3, kw: 50, status: "free" }
+        ]
+      },
+      18: {
+        id: 18,
+        name: "Trạm S7 - Trà Cú",
+        kw: 22,
+        address: "QL54 · Thị trấn Trà Cú, Trà Vinh",
+        slots: [
+          { id: 1, kw: 22, status: "occupied", car: "Xe tải EV (45%)" },
+          { id: 2, kw: 22, status: "occupied", car: "VF e34 (92%)" }
+        ] // Ban đầu ĐẦY (0/2 trống)
+      }
+    };
+  }
+
+  // Application Global State
+  const AppState = {
+    currentNode: 5, // Starting at "Tam Ngãi" (QL54)
+    batteryPct: 45, // Current battery %
+    vehicleType: 'car', // 'car' or 'robot'
+    selectedStationId: null, // User manually pinned station
+    activeRoute: null, // Current computed best route
+    weightMode: 'd', // 'd' = Distance, 'c' = Cost / Traffic
+    algorithm: 'a', // 'a' = A*, 'd' = Dijkstra
+    activeFilter: 'all', // 'all', 'available', 'fast', 'in-range'
+    mapLayer: 'default', // 'default' | 'satellite'
+    showTraffic: false, // Traffic overlay layer
+    liveSimActive: false, // IoT automatic random charging simulation
+    simTimer: null,
+    navigation: {
+      active: false,
+      speed: 1, // 1x, 2x, 4x
+      animId: null,
+      currentStepIndex: 0
+    },
+    // Map Viewport Transformations (Pan & Zoom)
+    viewBox: { x: 0, y: 0, w: MAP_W, h: MAP_H },
+    isDragging: false,
+    dragStart: { x: 0, y: 0 },
+    touchDist: 0
+  };
+
+  let STATIONS = createDefaultStations();
+
+  // Helper DOM
+  const $ = (id) => document.getElementById(id);
+  const f1 = (n) => Number(n).toFixed(1);
+
+  // Vehicle configs
+  const VEHICLES = {
+    car: { name: "Ô tô điện", icon: "🚗", maxRange: 150, capacityKwh: 60 },
+    robot: { name: "Robot tự hành", icon: "🤖", maxRange: 40, capacityKwh: 5 }
+  };
+
+  function getCurrentVehicle() {
+    return VEHICLES[AppState.vehicleType];
+  }
+
+  function getRangeRemaining() {
+    return (getCurrentVehicle().maxRange * AppState.batteryPct) / 100;
+  }
+
+  // Edge weight function
+  function getEdgeWeight(edge) {
+    return AppState.weightMode === 'd' ? edge.km : edge.km * edge.t;
+  }
+
+  // Station slot helper functions
+  function getStationSlotStats(st) {
+    const total = st.slots.length;
+    const free = st.slots.filter((s) => s.status === 'free').length;
+    const occupied = st.slots.filter((s) => s.status === 'occupied').length;
+    const maintenance = st.slots.filter((s) => s.status === 'maintenance').length;
+    const isAvailable = free > 0;
+    const isFull = free === 0 && maintenance < total;
+    return { total, free, occupied, maintenance, isAvailable, isFull };
+  }
+
+  // =========================================================================
+  // 3. GRAPH ALGORITHMS: DIJKSTRA & A*
+  // =========================================================================
+
+  /**
+   * Generalized Search function supporting Dijkstra and A*
+   * @param {number} src - Starting node ID
+   * @param {function} isGoal - Goal condition function (u) => boolean
+   * @param {function} h - Heuristic function h(u) for A* (returns 0 for Dijkstra)
+   */
+  function runSearch(src, isGoal, h) {
+    const D = NODES.map(() => Infinity);
+    const P = NODES.map(() => -1);
+    const done = new Set();
+    D[src] = 0;
+    const open = [src];
+    let visitedCount = 0;
+    let hit = -1;
+
+    while (open.length > 0) {
+      // Pick open node with minimum D[u] + h(u)
+      let minIdx = 0;
+      let minVal = D[open[0]] + h(open[0]);
+      for (let i = 1; i < open.length; i++) {
+        const val = D[open[i]] + h(open[i]);
+        if (val < minVal) {
+          minVal = val;
+          minIdx = i;
+        }
+      }
+
+      const u = open.splice(minIdx, 1)[0];
+      if (done.has(u)) continue;
+      done.add(u);
+      visitedCount++;
+
+      if (isGoal(u)) {
+        hit = u;
+        break;
+      }
+
+      for (const { to, edge } of ADJ[u]) {
+        const weight = getEdgeWeight(edge);
+        const newDist = D[u] + weight;
+        if (newDist < D[to]) {
+          D[to] = newDist;
+          P[to] = u;
+          if (!done.has(to) && !open.includes(to)) {
+            open.push(to);
+          }
+        }
+      }
+    }
+
+    return { D, P, visitedCount, hit };
+  }
+
+  // Reconstruct path from predecessor array
+  function reconstructPath(P, target) {
+    const path = [];
+    for (let v = target; v !== -1; v = P[v]) {
+      path.unshift(v);
+    }
+    return path;
+  }
+
+  // Total real km of a path
+  function getPathKm(path) {
+    let sum = 0;
+    for (let i = 0; i < path.length - 1; i++) {
+      const u = path[i];
+      const v = path[i + 1];
+      const edgeObj = ADJ[u].find((item) => item.to === v);
+      if (edgeObj) sum += edgeObj.edge.km;
+    }
+    return sum;
+  }
+
+  // Find shortest route from currentNode to all stations
+  function computeAllRoutes() {
+    const currentRange = getRangeRemaining();
+    const isFastFilter = AppState.activeFilter === 'fast';
+    const isAvailFilter = AppState.activeFilter === 'available';
+    const isInRangeFilter = AppState.activeFilter === 'in-range';
+
+    // Run baseline Dijkstra from current node
+    const allSearch = runSearch(AppState.currentNode, () => false, () => 0);
+
+    const stationResults = Object.values(STATIONS).map((st) => {
+      const sId = st.id;
+      const path = allSearch.D[sId] < Infinity ? reconstructPath(allSearch.P, sId) : [];
+      const km = path.length ? getPathKm(path) : Infinity;
+      const slotStats = getStationSlotStats(st);
+
+      // Check constraints
+      const hasSlot = slotStats.free > 0;
+      const typeOk = !isFastFilter || st.kw >= 50;
+      const inRange = km <= currentRange;
+
+      let reason = null;
+      if (!hasSlot) {
+        reason = slotStats.maintenance === slotStats.total ? "Trạm đang bảo trì" : "Trạm đã đầy xe (0 chỗ trống)";
+      } else if (!typeOk) {
+        reason = "Không phải trạm sạc nhanh (< 50 kW)";
+      } else if (km === Infinity) {
+        reason = "Không có đường đi kết nối";
+      } else if (!inRange) {
+        reason = `Ngoài tầm pin (cần ${f1(km)} km, xe chỉ còn ${f1(currentRange)} km)`;
+      }
+
+      // Filter check
+      let filterAllowed = true;
+      if (isAvailFilter && !hasSlot) filterAllowed = false;
+      if (isFastFilter && st.kw < 50) filterAllowed = false;
+      if (isInRangeFilter && !inRange) filterAllowed = false;
+
+      // Battery remaining upon arrival
+      const batUsed = (km / getCurrentVehicle().maxRange) * 100;
+      const arrivalBattery = Math.max(0, AppState.batteryPct - batUsed);
+      const estMinutes = Math.round(km * 2.2);
+
+      return {
+        station: st,
+        id: sId,
+        weight: allSearch.D[sId],
+        km,
+        path,
+        slotStats,
+        inRange,
+        reason,
+        filterAllowed,
+        arrivalBattery: Math.round(arrivalBattery),
+        estMinutes
+      };
+    });
+
+    // Candidates: reachable, valid, with available slots
+    const validCandidates = stationResults.filter((r) => !r.reason && r.filterAllowed);
+    validCandidates.sort((a, b) => a.weight - b.weight);
+
+    let bestStation = null;
+    let benchmarkStats = null;
+
+    if (validCandidates.length > 0) {
+      const candidateSet = new Set(validCandidates.map((c) => c.id));
+      const targetIds = validCandidates.map((c) => c.id);
+
+      // Euclidean heuristic for A*: h(u) = min distance from u to any candidate station
+      const heuristic = (u) => {
+        let minDist = Infinity;
+        for (const tid of targetIds) {
+          const d = Math.hypot(NODES[u].x - NODES[tid].x, NODES[u].y - NODES[tid].y) / PX_PER_KM;
+          if (d < minDist) minDist = d;
+        }
+        return minDist;
+      };
+
+      const dj = runSearch(AppState.currentNode, (u) => candidateSet.has(u), () => 0);
+      const as = runSearch(AppState.currentNode, (u) => candidateSet.has(u), heuristic);
+
+      benchmarkStats = {
+        dijkstraVisited: dj.visitedCount,
+        astarVisited: as.visitedCount
+      };
+
+      const winningId = AppState.algorithm === 'a' ? as.hit : dj.hit;
+      bestStation = validCandidates.find((c) => c.id === winningId) || validCandidates[0];
+    }
+
+    // Check if user has explicitly selected a station
+    let selectedRoute = null;
+    if (AppState.selectedStationId !== null) {
+      selectedRoute = stationResults.find((r) => r.id === AppState.selectedStationId) || null;
+    }
+    if (!selectedRoute) {
+      selectedRoute = bestStation || (stationResults.find((r) => r.km < Infinity) || null);
+    }
+
+    return {
+      allResults: stationResults,
+      validCandidates,
+      bestStation,
+      activeRoute: selectedRoute,
+      benchmarkStats,
+      currentRange
+    };
+  }
+
+  // =========================================================================
+  // 4. GOOGLE MAPS TURN-BY-TURN DIRECTION GENERATOR
+  // =========================================================================
+
+  function generateTurnInstructions(path) {
+    if (!path || path.length < 2) return [];
+    const steps = [];
+
+    // Step 0: Departure
+    steps.push({
+      type: "depart",
+      text: `Xuất phát từ ${NODES[path[0]].name}`,
+      sub: NODES[path[0]].desc,
+      dist: 0
+    });
+
+    for (let i = 0; i < path.length - 1; i++) {
+      const u = path[i];
+      const v = path[i + 1];
+      const edgeObj = ADJ[u].find((item) => item.to === v);
+      const edge = edgeObj ? edgeObj.edge : null;
+      const street = edge ? edge.street : "Đường nội bộ";
+      const dist = edge ? edge.km : 1.0;
+
+      if (i === path.length - 2) {
+        // Final destination step
+        steps.push({
+          type: "arrive",
+          text: `Đến đích: ${NODES[v].name}`,
+          sub: `${street} · Khoảng ${dist} km`,
+          dist: dist
+        });
+      } else {
+        // Intermediate turns
+        const nextNode = NODES[v];
+        const turnLabel = (i % 2 === 0) ? "Đi thẳng qua" : "Rẽ vào";
+        steps.push({
+          type: "turn",
+          text: `${turnLabel} ${nextNode.name}`,
+          sub: `Theo ${street} (${dist} km)`,
+          dist: dist
+        });
+      }
+    }
+
+    return steps;
+  }
+
+  // =========================================================================
+  // 5. SVG MAP RENDERING ENGINE (Google Maps Vĩnh Long - Cần Thơ - Trà Vinh)
+  // =========================================================================
+
+  function renderMap(computed) {
+    const svg = $("gmap-svg");
+    const { activeRoute } = computed;
+    const isSat = AppState.mapLayer === 'satellite';
+
+    // Collect route edges as set of "min-max" keys for fast lookup
+    const routeEdgeSet = new Set();
+    if (activeRoute && activeRoute.path && activeRoute.path.length >= 2) {
+      for (let i = 0; i < activeRoute.path.length - 1; i++) {
+        const u = activeRoute.path[i];
+        const v = activeRoute.path[i + 1];
+        routeEdgeSet.add([Math.min(u, v), Math.max(u, v)].join("-"));
+      }
+    }
+
+    const haloColor = isSat ? "#1c2d22" : "#ffffff";
+    const placeColor = isSat ? "#e2e8f0" : "#5f6368";
+    const nodeLabelColor = isSat ? "#ffffff" : "#202124";
+    const riverTextColor = isSat ? "#7cc4f5" : "#2b7de9";
+
+    // Decorative rural/urban place labels matching the Google Maps screenshot
+    const MINOR_PLACES = [
+      ["Ngãi Tứ", 252, 32], ["Trà Côn", 345, 34], ["Vĩnh Xuân", 385, 108],
+      ["Hòa Bình", 448, 18], ["Nguyệt Lãng", 675, 104], ["Hòa Thuận", 832, 136],
+      ["Nguyệt Hóa", 765, 165], ["Song Lộc", 718, 224], ["Hòa Minh", 942, 198],
+      ["Đại Điền", 936, 102], ["Long Hòa", 1042, 338], ["An Qui", 1112, 232],
+      ["Nhị Trường", 865, 345], ["Hùng Hòa", 672, 355], ["Phong Thạnh", 500, 290],
+      ["Lưu Nghiệp Anh", 595, 486], ["Long Hiệp", 815, 488], ["Ngũ Lạc", 912, 540],
+      ["Hàm Giang", 652, 588], ["Đôn Châu", 835, 592], ["Long Hữu", 1080, 520],
+      ["Búng Tàu", 90, 535], ["Trường Khánh", 395, 538], ["Nhơn Mỹ", 385, 345],
+      ["An Thạnh", 518, 542], ["Mỹ Hòa", 42, 425], ["Kế Sách", 285, 392]
+    ];
+
+    // Secondary decorative road lines for realistic Google Maps density
+    const SEC_ROADS = [
+      [15, 250, 90, 325], [90, 325, 40, 490], [90, 325, 240, 220],
+      [252, 32, 318, 132], [345, 34, 318, 132], [345, 34, 475, 92],
+      [475, 92, 550, 20], [640, 68, 695, 18], [785, 108, 865, 18],
+      [805, 196, 945, 175], [932, 385, 1050, 345], [932, 385, 995, 560],
+      [738, 524, 650, 605], [738, 524, 835, 592], [275, 420, 120, 575],
+      [275, 420, 395, 545], [452, 488, 415, 610], [1090, 152, 1185, 260]
+    ];
+
+    let svgHtml = `
+      <defs>
+        <filter id="map-pin-shadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-opacity="0.3" flood-color="#000" />
+        </filter>
+        <filter id="route-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2.5" result="blur" />
+          <feComposite in="SourceGraphic" in2="blur" operator="over" />
+        </filter>
+        <path id="hau-river-label-path" d="M 150,70 Q 310,230 500,455" />
+        <path id="co-chien-label-path" d="M 795,38 Q 925,180 1075,385" />
+      </defs>
+
+      <!-- Base Landmass -->
+      <rect width="${MAP_W}" height="${MAP_H}" fill="var(--bg-map)" />
+
+      <!-- Mekong Delta Greenery & Agricultural Terrain Polygons -->
+      <path d="M 0,140 L 180,140 L 290,260 L 390,460 L 210,560 L 0,500 Z" fill="var(--map-greenery)" opacity="0.72" />
+      <path d="M 350,150 C 440,120 560,180 620,270 C 660,360 560,440 460,390 C 380,320 330,210 350,150 Z" fill="var(--map-greenery)" opacity="0.65" />
+      <path d="M 680,170 C 780,140 930,220 980,350 C 1020,460 910,590 740,560 C 640,520 620,300 680,170 Z" fill="var(--map-greenery)" opacity="0.72" />
+      <path d="M 960,10 L 1200,10 L 1200,320 L 1060,260 L 970,130 Z" fill="var(--map-greenery)" opacity="0.78" />
+      <path d="M 1010,370 L 1200,350 L 1200,620 L 970,620 Z" fill="var(--map-greenery)" opacity="0.68" />
+
+      <!-- Smaller Mekong Delta Canals / Tributaries -->
+      <path d="M 180,0 Q 260,95 235,175 T 315,295" fill="none" stroke="var(--map-water)" stroke-width="7" opacity="0.75" />
+      <path d="M 480,0 Q 520,120 610,150 T 760,130" fill="none" stroke="var(--map-water)" stroke-width="5" opacity="0.65" />
+      <path d="M 550,310 Q 650,335 760,310 T 980,295" fill="none" stroke="var(--map-water)" stroke-width="5" opacity="0.6" />
+
+      <!-- SÔNG HẬU (Hậu River) with characteristic river islands -->
+      <path d="M 35,-10 C 120,65 215,155 310,275 C 405,395 495,500 585,635" fill="none" stroke="var(--map-water-edge)" stroke-width="52" stroke-linecap="round" />
+      <path d="M 35,-10 C 120,65 215,155 310,275 C 405,395 495,500 585,635" fill="none" stroke="var(--map-water)" stroke-width="46" stroke-linecap="round" />
+      <!-- Cù lao Lục Sĩ Thành & Cù lao An Thạnh islands -->
+      <ellipse cx="205" cy="120" rx="22" ry="42" transform="rotate(-38 205 120)" fill="var(--map-greenery)" stroke="var(--map-water-edge)" stroke-width="2" />
+      <ellipse cx="485" cy="530" rx="26" ry="58" transform="rotate(-36 485 530)" fill="var(--map-greenery)" stroke="var(--map-water-edge)" stroke-width="2" />
+
+      <!-- SÔNG CỔ CHIÊN (Cổ Chiên River) -->
+      <path d="M 730,-10 C 820,85 910,175 985,295 C 1055,405 1110,515 1175,635" fill="none" stroke="var(--map-water-edge)" stroke-width="48" stroke-linecap="round" />
+      <path d="M 730,-10 C 820,85 910,175 985,295 C 1055,405 1110,515 1175,635" fill="none" stroke="var(--map-water)" stroke-width="42" stroke-linecap="round" />
+      <!-- Cù lao Hòa Minh & Long Hòa islands -->
+      <ellipse cx="942" cy="200" rx="24" ry="48" transform="rotate(-32 942 200)" fill="var(--map-greenery)" stroke="var(--map-water-edge)" stroke-width="2" />
+      <ellipse cx="1045" cy="340" rx="22" ry="44" transform="rotate(-28 1045 340)" fill="var(--map-greenery)" stroke="var(--map-water-edge)" stroke-width="2" />
+
+      <!-- Sea / Estuary bottom-right -->
+      <path d="M 1060,620 C 1090,545 1140,485 1210,440 L 1210,630 Z" fill="var(--map-water)" opacity="0.85" />
+
+      <!-- Provincial Boundary Dashed Line (VĨNH LONG / CẦN THƠ) -->
+      <path d="M 45,0 C 130,75 225,165 315,275 C 410,395 495,500 578,630" fill="none" stroke="#80868b" stroke-width="1.2" stroke-dasharray="5 5" opacity="0.55" />
+      <text x="315" y="218" transform="rotate(49 315 218)" font-size="11" font-weight="700" letter-spacing="2" fill="#5f6368" opacity="0.78">VĨNH LONG</text>
+      <text x="275" y="242" transform="rotate(49 275 242)" font-size="11" font-weight="700" letter-spacing="2" fill="#5f6368" opacity="0.78">CẦN THƠ</text>
+
+      <!-- Curved River Names -->
+      <text font-size="11" font-style="italic" font-weight="600" fill="${riverTextColor}" opacity="0.9">
+        <textPath href="#hau-river-label-path" startOffset="46%">Sông Hậu (Hậu River)</textPath>
+      </text>
+      <text font-size="11" font-style="italic" font-weight="600" fill="${riverTextColor}" opacity="0.9">
+        <textPath href="#co-chien-label-path" startOffset="30%">Sông Cổ Chiên (Cổ Chiên River)</textPath>
+      </text>
+
+      <!-- CT01 Yellow Expressway (Top-left Cần Thơ - Mỹ Thuận) -->
+      <path d="M 0,185 L 155,75 L 220,0" fill="none" stroke="var(--road-highway-border)" stroke-width="10" stroke-linecap="round" />
+      <path d="M 0,185 L 155,75 L 220,0" fill="none" stroke="var(--road-highway)" stroke-width="6.5" stroke-linecap="round" />
+      <g transform="translate(82, 128)">
+        <rect x="-17" y="-8" width="34" height="16" rx="3" fill="#fbbc04" stroke="#b06000" stroke-width="0.9" />
+        <text x="0" y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#202124">CT01</text>
+      </g>
+    `;
+
+    // Secondary Rural Roads
+    SEC_ROADS.forEach(([x1, y1, x2, y2]) => {
+      svgHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--road-border)" stroke-width="4.5" stroke-linecap="round" opacity="0.75" />`;
+      svgHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--road-base)" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />`;
+    });
+
+    // 1. Render Primary Highway Graph Edges + Google Maps Route
+    EDGES.forEach((e, idx) => {
+      const A = NODES[e.a];
+      const B = NODES[e.b];
+      const edgeKey = [Math.min(e.a, e.b), Math.max(e.a, e.b)].join("-");
+      const isRoute = routeEdgeSet.has(edgeKey);
+
+      let trafficColor = "var(--road-base)";
+      if (AppState.showTraffic) {
+        if (e.t >= 1.75) trafficColor = "var(--status-red)";
+        else if (e.t >= 1.25) trafficColor = "var(--status-amber)";
+        else trafficColor = "var(--status-green)";
+      }
+
+      // Highway casing & inner asphalt
+      svgHtml += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${isRoute ? '#1254b5' : 'var(--road-border)'}" stroke-width="${isRoute ? 12 : 7.5}" stroke-linecap="round" />`;
+      svgHtml += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${isRoute ? '#669df6' : trafficColor}" stroke-width="${isRoute ? 8 : 5}" stroke-linecap="round" />`;
+
+      if (isRoute) {
+        svgHtml += `
+          <line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="#1a73e8" stroke-width="6" stroke-linecap="round" filter="url(#route-glow)">
+            <animate attributeName="stroke-dasharray" values="14,8; 8,14; 14,8" dur="1.8s" repeatCount="indefinite" />
+          </line>
+        `;
+      }
+
+      // Highway Blue Shields (QL54, QL53, QL60, DT911...) or distance badge on active route
+      const midX = (A.x + B.x) / 2;
+      const midY = (A.y + B.y) / 2;
+      if (isRoute) {
+        const wText = AppState.weightMode === 'd' ? `${e.km} km` : `${f1(e.km * e.t)}`;
+        svgHtml += `
+          <g transform="translate(${midX}, ${midY})">
+            <rect x="-20" y="-9" width="40" height="18" rx="9" fill="#ffffff" stroke="#1a73e8" stroke-width="1.4" filter="url(#map-pin-shadow)" />
+            <text x="0" y="3.5" text-anchor="middle" font-size="9" font-weight="700" fill="#1a73e8">${wText}</text>
+          </g>
+        `;
+      } else if (idx % 2 === 0 || e.code.startsWith("QL")) {
+        const isQL = e.code.startsWith("QL");
+        const w = e.code.length * 5.6 + 8;
+        svgHtml += `
+          <g transform="translate(${midX}, ${midY})">
+            <rect x="${-w / 2}" y="-7.5" width="${w}" height="15" rx="3" fill="${isQL ? '#2b7de9' : '#1e66b0'}" stroke="#ffffff" stroke-width="1" />
+            <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">${e.code}</text>
+          </g>
+        `;
+      }
+    });
+
+    // Minor Google Maps Town Labels (clean halo typography, no clutter boxes)
+    MINOR_PLACES.forEach(([label, lx, ly]) => {
+      svgHtml += `
+        <text x="${lx}" y="${ly}" text-anchor="middle" font-size="10" font-weight="500"
+          fill="${placeColor}" style="paint-order:stroke;stroke:${haloColor};stroke-width:3px;stroke-linejoin:round;" pointer-events="none">${label}</text>
+      `;
+    });
+
+    // 2. Render Graph Nodes & EV Charging Pins
+    NODES.forEach((n, idx) => {
+      const isSelectedDest = activeRoute && activeRoute.id === idx;
+      svgHtml += `<g class="map-node" data-node-id="${idx}" tabindex="0" role="button" aria-label="${n.name}">`;
+
+      if (n.type === "s") {
+        const st = STATIONS[idx];
+        const stats = getStationSlotStats(st);
+        const routeData = computed.allResults.find((r) => r.id === idx);
+
+        let pinBg = "var(--status-green)";
+        let badgeText = `${stats.free}/${stats.total} trống`;
+        let badgeBg = "var(--status-green)";
+
+        if (!stats.isAvailable) {
+          pinBg = "var(--status-red)";
+          badgeText = "ĐÃ ĐẦY";
+          badgeBg = "var(--status-red)";
+        } else if (routeData && !routeData.inRange) {
+          pinBg = "var(--status-amber)";
+          badgeText = "Ngoài tầm";
+          badgeBg = "var(--status-amber)";
+        }
+
+        if (isSelectedDest) {
+          svgHtml += `
+            <circle cx="${n.x}" cy="${n.y - 12}" r="24" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-dasharray="5 4">
+              <animateTransform attributeName="transform" type="rotate" from="0 ${n.x} ${n.y - 12}" to="360 ${n.x} ${n.y - 12}" dur="8s" repeatCount="indefinite"/>
+            </circle>
+          `;
+        }
+
+        svgHtml += `
+          <path d="M ${n.x} ${n.y + 4} C ${n.x - 13} ${n.y - 9} ${n.x - 15} ${n.y - 26} ${n.x} ${n.y - 26} C ${n.x + 15} ${n.y - 26} ${n.x + 13} ${n.y - 9} ${n.x} ${n.y + 4} Z" fill="${pinBg}" filter="url(#map-pin-shadow)" />
+          <circle cx="${n.x}" cy="${n.y - 15}" r="8.5" fill="#ffffff" />
+          <text x="${n.x}" y="${n.y - 11.5}" text-anchor="middle" font-size="11" font-weight="bold" fill="${pinBg}">⚡</text>
+          <g transform="translate(${n.x}, ${n.y - 34})">
+            <rect x="-31" y="-8.5" width="62" height="16" rx="8" fill="${badgeBg}" filter="url(#map-pin-shadow)" />
+            <text x="0" y="3" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">${badgeText}</text>
+          </g>
+        `;
+      } else if (n.type === "l") {
+        svgHtml += `
+          <circle cx="${n.x}" cy="${n.y}" r="8" fill="#ea4335" stroke="#ffffff" stroke-width="2" filter="url(#map-pin-shadow)" />
+          <circle cx="${n.x}" cy="${n.y}" r="2.8" fill="#ffffff" />
+        `;
+      } else {
+        svgHtml += `
+          <circle cx="${n.x}" cy="${n.y}" r="5.5" fill="#ffffff" stroke="#70757a" stroke-width="2" />
+        `;
+      }
+
+      const labelY = n.type === "s" ? n.y + 17 : n.y + 18;
+      svgHtml += `
+        <text x="${n.x}" y="${labelY}" text-anchor="middle" font-size="${n.type === 's' ? 11 : 10.5}" font-weight="700"
+          fill="${nodeLabelColor}" style="paint-order:stroke;stroke:${haloColor};stroke-width:3.5px;stroke-linejoin:round;">${n.name}</text>
+      `;
+
+      svgHtml += `</g>`;
+    });
+
+    // 3. Render Vehicle Position Marker (Google Maps Blue Dot Puck)
+    const curP = NODES[AppState.currentNode];
+    const vehIcon = getCurrentVehicle().icon;
+    svgHtml += `
+      <g id="vehicle-marker" transform="translate(${curP.x}, ${curP.y})" pointer-events="none">
+        <circle r="20" fill="rgba(26, 115, 232, 0.22)">
+          <animate attributeName="r" values="16;24;16" dur="2s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.85;0.25;0.85" dur="2s" repeatCount="indefinite"/>
+        </circle>
+        <circle r="12" fill="var(--primary)" stroke="#ffffff" stroke-width="2.5" filter="url(#map-pin-shadow)"/>
+        <text x="0" y="4" text-anchor="middle" font-size="10">${vehIcon}</text>
+      </g>
+    `;
+
+    svg.innerHTML = svgHtml;
+    updateSvgViewBox();
+  }
+
+  // Update SVG viewBox attribute based on zoom and pan state
+  function updateSvgViewBox() {
+    const svg = $("gmap-svg");
+    const { x, y, w, h } = AppState.viewBox;
+    svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+  }
+
+  // =========================================================================
+  // 6. UI UPDATES & DOM CONTROLLERS
+  // =========================================================================
+
+  function updateUI() {
+    const computed = computeAllRoutes();
+    AppState.activeRoute = computed.activeRoute;
+
+    // 1. Render Map
+    renderMap(computed);
+
+    // 2. Update Top Search & Header Chips
+    $("mini-bat-val").textContent = `${Math.round(AppState.batteryPct)}%`;
+    const batMini = $("mini-battery-indicator");
+    batMini.className = "battery-chip-mini" + (AppState.batteryPct < 20 ? " low" : AppState.batteryPct < 40 ? " warn" : "");
+    $("veh-badge-icon").textContent = getCurrentVehicle().icon;
+
+    // 3. Update Route Summary Card (Tab 1)
+    const selectOrigin = $("select-start-node");
+    selectOrigin.innerHTML = NODES.map((n, i) => `<option value="${i}" ${i === AppState.currentNode ? 'selected' : ''}>${n.name}</option>`).join("");
+
+    const destStation = computed.activeRoute ? computed.activeRoute.station : null;
+    if (destStation) {
+      $("dest-station-name").textContent = destStation.name;
+      $("metric-dist").textContent = f1(computed.activeRoute.km);
+      $("metric-time").textContent = `${computed.activeRoute.estMinutes}`;
+      $("metric-bat-left").textContent = `${computed.activeRoute.arrivalBattery}%`;
+
+      const slotStats = getStationSlotStats(destStation);
+      $("metric-slots").textContent = `${slotStats.free}/${slotStats.total}`;
+      const slotCard = $("metric-slot-card");
+      if (slotStats.free > 0) {
+        $("metric-slot-status").textContent = "Còn chỗ trống";
+        slotCard.style.color = "var(--status-green)";
+      } else {
+        $("metric-slot-status").textContent = "HẾT CHỖ";
+        slotCard.style.color = "var(--status-red)";
+      }
+
+      // Check alert warning
+      const alertBox = $("route-alert-box");
+      if (computed.activeRoute.reason) {
+        alertBox.classList.remove("hidden");
+        $("route-alert-text").textContent = computed.activeRoute.reason;
+      } else if (AppState.batteryPct < 20) {
+        alertBox.classList.remove("hidden");
+        $("route-alert-text").textContent = "Cảnh báo: Pin yếu (< 20%)! Hãy sạc ngay.";
+      } else {
+        alertBox.classList.add("hidden");
+      }
+
+      // Turn-by-turn directions preview
+      const turnSteps = generateTurnInstructions(computed.activeRoute.path);
+      const stepsList = $("turn-steps-list");
+      stepsList.innerHTML = turnSteps.map((st, idx) => `
+        <div class="step-row">
+          <div class="step-num">${idx + 1}</div>
+          <div class="step-content">
+            <div class="step-text">${st.text}</div>
+            <div class="step-sub">${st.sub}</div>
+          </div>
+        </div>
+      `).join("");
+      $("alg-badge-name").textContent = AppState.algorithm === 'a' ? "Thuật toán A*" : "Thuật toán Dijkstra";
+    }
+
+    // 4. Update Stations List (Tab 2)
+    $("tab-stations-count").textContent = Object.keys(STATIONS).length;
+    const cardsContainer = $("station-cards-container");
+    cardsContainer.innerHTML = computed.allResults.map((r) => {
+      const st = r.station;
+      const stats = r.slotStats;
+      const isSelected = computed.activeRoute && computed.activeRoute.id === r.id;
+
+      let badgeCls = "badge-green";
+      let badgeLabel = `🟢 ${stats.free}/${stats.total} cổng trống`;
+      if (!stats.isAvailable) {
+        badgeCls = "badge-red";
+        badgeLabel = `🔴 ĐÃ ĐẦY (${stats.occupied}/${stats.total})`;
+      } else if (!r.inRange) {
+        badgeCls = "badge-amber";
+        badgeLabel = `⚠️ Vượt tầm pin`;
+      }
+
+      return `
+        <div class="station-card-item ${isSelected ? 'selected' : ''} ${r.reason ? 'unreachable' : ''}" data-station-id="${st.id}">
+          <div class="st-card-header">
+            <div>
+              <div class="st-card-title">${st.name}</div>
+              <div class="st-card-type">${st.address} · ⚡ ${st.kw} kW</div>
+            </div>
+            <span class="badge-pill ${badgeCls}">${badgeLabel}</span>
+          </div>
+          <div class="st-card-info-row">
+            <span>Khoảng cách: <strong>${f1(r.km)} km</strong></span>
+            <span>Pin khi đến: <strong>${r.arrivalBattery}%</strong></span>
+            <span>Ước tính: <strong>${r.estMinutes} phút</strong></span>
+          </div>
+          ${r.reason ? `<div style="font-size: 11px; color: var(--status-red); font-weight: 600;">Lưu ý: ${r.reason}</div>` : ''}
+          <div class="st-card-actions">
+            <button type="button" class="btn-small primary btn-route-to" data-id="${st.id}">Chỉ đường</button>
+            <button type="button" class="btn-small btn-manage-slots" data-id="${st.id}">Quản lý trụ sạc (${stats.free} trống)</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // 5. Update Battery Tab (Tab 3)
+    $("bat-display-pct").textContent = `${Math.round(AppState.batteryPct)}%`;
+    $("bat-slider").value = Math.round(AppState.batteryPct);
+    const fillEl = $("bat-fill");
+    fillEl.style.width = `${AppState.batteryPct}%`;
+    fillEl.style.background = AppState.batteryPct < 20 ? "var(--status-red)" : AppState.batteryPct < 40 ? "var(--status-amber)" : "var(--status-green)";
+    $("bat-range-display").innerHTML = `Tầm hoạt động ước tính: <strong>${f1(getRangeRemaining())} km</strong> (Pin đầy đi được ${getCurrentVehicle().maxRange} km)`;
+
+    // 6. Update Algorithm Stats (Tab 4)
+    if (computed.benchmarkStats) {
+      $("stat-dijkstra-nodes").textContent = `${computed.benchmarkStats.dijkstraVisited} đỉnh`;
+      $("stat-astar-nodes").textContent = `${computed.benchmarkStats.astarVisited} đỉnh (nhanh hơn)`;
+    }
+    $("stat-start-name").textContent = NODES[AppState.currentNode].name;
+    $("chip-mode-text").textContent = AppState.weightMode === 'd' ? "Khoảng cách" : "Kẹt xe (Traffic)";
+  }
+
+  // Toast Notification System
+  function showToast(msg, duration = 2800) {
+    const container = $("toast-container");
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.innerHTML = `<span>⚡</span><span>${msg}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = "0";
+      toast.style.transform = "translateY(-10px)";
+      toast.style.transition = "all 0.3s ease";
+      setTimeout(() => toast.remove(), 300);
+    }, duration);
+  }
+
+  // =========================================================================
+  // 7. SLOT MANAGEMENT MODAL (Cập nhật trụ sạc Trống / Đầy)
+  // =========================================================================
+
+  let currentModalStationId = null;
+
+  function openSlotModal(stationId) {
+    currentModalStationId = stationId;
+    const st = STATIONS[stationId];
+    if (!st) return;
+
+    $("modal-slot-title").textContent = `Quản lý trụ sạc: ${st.name}`;
+    $("modal-slot-subtitle").textContent = `${st.address} · Tổng ${st.slots.length} cổng sạc`;
+
+    renderSlotCardsInModal(st);
+    $("modal-station-slots").classList.remove("hidden");
+  }
+
+  function renderSlotCardsInModal(st) {
+    const container = $("modal-slots-container");
+    container.innerHTML = st.slots.map((slot) => {
+      let statusLabel = "🟢 Trống (Sẵn sàng)";
+      let cls = "free";
+      if (slot.status === "occupied") {
+        statusLabel = `🔴 Đang sạc (${slot.car || "Có xe"})`;
+        cls = "occupied";
+      } else if (slot.status === "maintenance") {
+        statusLabel = "⚠️ Đang bảo trì";
+        cls = "maintenance";
+      }
+
+      return `
+        <div class="slot-item-card ${cls}" data-slot-id="${slot.id}">
+          <div class="slot-num-title">
+            <span>Cổng #${slot.id}</span>
+            <span>⚡ ${slot.kw} kW</span>
+          </div>
+          <div class="slot-status-label">${statusLabel}</div>
+          <small style="font-size: 10px; color: var(--text-tertiary);">Nhấp để chuyển trạng thái</small>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function toggleSlotStatus(slotId) {
+    if (!currentModalStationId) return;
+    const st = STATIONS[currentModalStationId];
+    const slot = st.slots.find((s) => s.id === slotId);
+    if (!slot) return;
+
+    // Cycle: free -> occupied -> maintenance -> free
+    if (slot.status === "free") {
+      slot.status = "occupied";
+      slot.car = "Xe điện vừa vào sạc";
+      showToast(`Đã cập nhật: Cổng #${slot.id} đang có xe sạc`);
+    } else if (slot.status === "occupied") {
+      slot.status = "maintenance";
+      delete slot.car;
+      showToast(`Đã chuyển Cổng #${slot.id} sang chế độ bảo trì`);
+    } else {
+      slot.status = "free";
+      delete slot.car;
+      showToast(`Đã giải phóng: Cổng #${slot.id} hiện đang TRỐNG`);
+    }
+
+    renderSlotCardsInModal(st);
+    updateUI();
+  }
+
+  function setAllSlots(status) {
+    if (!currentModalStationId) return;
+    const st = STATIONS[currentModalStationId];
+    st.slots.forEach((s) => {
+      s.status = status;
+      if (status === "occupied") s.car = "Đã đầy chỗ";
+      else delete s.car;
+    });
+    renderSlotCardsInModal(st);
+    updateUI();
+    showToast(status === "free" ? `Đã đặt tất cả cổng tại ${st.name} thành TRỐNG` : `Đã báo trạm ${st.name} ĐẦY`);
+  }
+
+  // =========================================================================
+  // 8. GOOGLE MAPS NAVIGATION MODE (Animated Driving & Real-time Battery Drain)
+  // =========================================================================
+
+  function startNavigation() {
+    const route = AppState.activeRoute;
+    if (!route || !route.path || route.path.length < 2) {
+      showToast("Không tìm thấy đường đi khả dụng!");
+      return;
+    }
+
+    if (route.reason) {
+      showToast(`Không thể bắt đầu: ${route.reason}`);
+      return;
+    }
+
+    // Prepare Turn-by-Turn Steps
+    const turnSteps = generateTurnInstructions(route.path);
+    AppState.navigation.active = true;
+    AppState.navigation.currentStepIndex = 0;
+
+    // Show Google Maps Green Nav HUD
+    $("nav-hud").classList.remove("hidden");
+    $("gmap-topbar").style.display = "none";
+    if (window.innerWidth < 768 || document.body.classList.contains("phone-preview-mode")) {
+      $("bottom-sheet").style.height = "140px";
+      syncMobileOverlayBottom(140);
+    }
+
+    // Setup coordinates points for vehicle motion
+    const points = route.path.map((idx) => NODES[idx]);
+    const totalKm = route.km;
+    const startBat = AppState.batteryPct;
+    const arrivalBat = route.arrivalBattery;
+
+    $("nav-eta").textContent = `${route.estMinutes}`;
+    $("nav-dist").textContent = f1(totalKm);
+    $("nav-arrival-bat").textContent = `${arrivalBat}%`;
+    $("nav-main-action").textContent = turnSteps[1] ? turnSteps[1].text : `Đi thẳng đến ${NODES[route.path[1]].name}`;
+    $("nav-sub-action").textContent = turnSteps[1] ? turnSteps[1].sub : `Hướng về ${route.station.name}`;
+
+    // Animation variables
+    let currentSegment = 0;
+    let segProgress = 0;
+    const baseDuration = Math.max(3000, totalKm * 900); // Duration proportional to distance
+    let startTime = null;
+
+    function stepAnimation(timestamp) {
+      if (!AppState.navigation.active) return;
+      if (!startTime) startTime = timestamp;
+
+      const elapsed = (timestamp - startTime) * AppState.navigation.speed;
+      const progress = Math.min(1.0, elapsed / baseDuration);
+
+      // Smooth vehicle progress along line segments
+      const numSegments = points.length - 1;
+      const overallT = progress * numSegments;
+      const segIndex = Math.min(numSegments - 1, Math.floor(overallT));
+      const segT = overallT - segIndex;
+
+      const pA = points[segIndex];
+      const pB = points[segIndex + 1];
+
+      const curX = pA.x + (pB.x - pA.x) * segT;
+      const curY = pA.y + (pB.y - pA.y) * segT;
+
+      // Update vehicle marker on map
+      const vehEl = $("vehicle-marker");
+      if (vehEl) {
+        vehEl.setAttribute("transform", `translate(${curX}, ${curY})`);
+      }
+
+      // Smooth battery drain proportional to progress
+      const curBat = startBat - (startBat - arrivalBat) * progress;
+      AppState.batteryPct = Math.max(0, curBat);
+      $("mini-bat-val").textContent = `${Math.round(AppState.batteryPct)}%`;
+
+      // Update remaining distance and ETA
+      const remainKm = Math.max(0, totalKm * (1 - progress));
+      $("nav-dist").textContent = f1(remainKm);
+      $("nav-eta").textContent = `${Math.ceil(remainKm * 2.2)}`;
+
+      // Update HUD instruction when moving to next segment
+      if (segIndex > currentSegment) {
+        currentSegment = segIndex;
+        const step = turnSteps[currentSegment + 1] || turnSteps[turnSteps.length - 1];
+        $("nav-main-action").textContent = step.text;
+        $("nav-sub-action").textContent = step.sub;
+      }
+
+      if (progress < 1.0) {
+        AppState.navigation.animId = requestAnimationFrame(stepAnimation);
+      } else {
+        // Arrived at destination!
+        finishNavigation(route.id);
+      }
+    }
+
+    AppState.navigation.animId = requestAnimationFrame(stepAnimation);
+  }
+
+  function syncMobileOverlayBottom(sheetH) {
+    const isMobile = window.innerWidth < 768 || document.body.classList.contains("phone-preview-mode");
+    const layers = $("gmap-layers-wrap");
+    const controls = document.querySelector(".floating-controls");
+    const wm = document.querySelector(".gmap-watermark");
+    if (!isMobile || sheetH === null) {
+      if (layers) layers.style.bottom = "";
+      if (controls) controls.style.bottom = "";
+      if (wm) wm.style.bottom = "";
+      return;
+    }
+    if (layers) layers.style.bottom = `${sheetH + 14}px`;
+    if (controls) controls.style.bottom = `${sheetH + 14}px`;
+    if (wm) wm.style.bottom = `${sheetH + 8}px`;
+  }
+
+  function stopNavigation() {
+    AppState.navigation.active = false;
+    if (AppState.navigation.animId) {
+      cancelAnimationFrame(AppState.navigation.animId);
+      AppState.navigation.animId = null;
+    }
+    $("nav-hud").classList.add("hidden");
+    $("gmap-topbar").style.display = "flex";
+    const isMobile = window.innerWidth < 768 || document.body.classList.contains("phone-preview-mode");
+    $("bottom-sheet").style.height = isMobile ? "290px" : "";
+    syncMobileOverlayBottom(isMobile ? 290 : null);
+    updateUI();
+  }
+
+  function finishNavigation(destinationNodeId) {
+    stopNavigation();
+    AppState.currentNode = destinationNodeId;
+    updateUI();
+
+    const st = STATIONS[destinationNodeId];
+    if (st) {
+      // Open Fast Charging Modal!
+      openChargingSimulator(st);
+    } else {
+      showToast(`🏁 Bạn đã đến ${NODES[destinationNodeId].name}!`);
+    }
+  }
+
+  // =========================================================================
+  // 9. CHARGING SIMULATOR MODAL (Cắm sạc pin siêu tốc)
+  // =========================================================================
+
+  function openChargingSimulator(station) {
+    const modal = $("modal-charging");
+    $("charge-kw-val").textContent = `${station.kw} kW`;
+    $("charging-live-pct").textContent = `${Math.round(AppState.batteryPct)}%`;
+    $("charging-status-text").textContent = `Đang kết nối cổng sạc siêu nhanh tại ${station.name}...`;
+
+    modal.classList.remove("hidden");
+
+    let currentBat = AppState.batteryPct;
+    const targetBat = 100;
+    const chargeInterval = setInterval(() => {
+      if (currentBat < targetBat) {
+        currentBat = Math.min(100, currentBat + 3);
+        AppState.batteryPct = currentBat;
+        $("charging-live-pct").textContent = `${Math.round(currentBat)}%`;
+        const kwhAdded = ((currentBat - AppState.batteryPct) / 100) * getCurrentVehicle().capacityKwh;
+        $("charge-kwh-val").textContent = `+${f1(kwhAdded + 24)} kWh`;
+      } else {
+        clearInterval(chargeInterval);
+        $("charging-status-text").textContent = "⚡ Pin đã được nạp đầy 100%! Sẵn sàng lăn bánh.";
+        showToast("🔋 Đã sạc đầy pin 100%!");
+        updateUI();
+      }
+    }, 120);
+
+    $("btn-finish-charge").onclick = () => {
+      clearInterval(chargeInterval);
+      modal.classList.add("hidden");
+      AppState.batteryPct = 100;
+      updateUI();
+      showToast("Đã rút sạc! Bạn có thể tiếp tục hành trình.");
+    };
+  }
+
+  // =========================================================================
+  // 10. REAL-TIME IOT RANDOM SIMULATION (Xe vào/ra trạm sạc)
+  // =========================================================================
+
+  function toggleLiveSimulation() {
+    AppState.liveSimActive = !AppState.liveSimActive;
+    const dot = $("live-dot");
+    const fab = $("fab-live-sim");
+
+    if (AppState.liveSimActive) {
+      fab.style.background = "var(--primary-light)";
+      dot.style.display = "block";
+      showToast("Đã bật mô phỏng IoT: Xe ra/vào trạm ngẫu nhiên");
+
+      AppState.simTimer = setInterval(() => {
+        // Randomly pick a station
+        const sKeys = Object.keys(STATIONS);
+        const randKey = sKeys[Math.floor(Math.random() * sKeys.length)];
+        const st = STATIONS[randKey];
+        const randSlot = st.slots[Math.floor(Math.random() * st.slots.length)];
+
+        if (randSlot.status === "free") {
+          randSlot.status = "occupied";
+          randSlot.car = "Xe điện vừa vào sạc";
+          showToast(`🚗 Xe vừa vào sạc tại ${st.name} (Cổng #${randSlot.id})`);
+        } else if (randSlot.status === "occupied") {
+          randSlot.status = "free";
+          delete randSlot.car;
+          showToast(`⚡ Cổng #${randSlot.id} tại ${st.name} vừa TRỐNG!`);
+        }
+        updateUI();
+      }, 7000);
+    } else {
+      fab.style.background = "var(--surface)";
+      dot.style.display = "none";
+      if (AppState.simTimer) clearInterval(AppState.simTimer);
+      AppState.simTimer = null;
+      showToast("Đã dừng mô phỏng IoT.");
+    }
+  }
+
+  // =========================================================================
+  // 11. MAP INTERACTIONS: PAN, ZOOM & TOUCH GESTURES
+  // =========================================================================
+
+  function setupMapInteractions() {
+    const container = $("map-container");
+
+    // Recenter View on Current Vehicle
+    function recenterOnVehicle() {
+      const cur = NODES[AppState.currentNode];
+      const w = 640;
+      const h = 360;
+      AppState.viewBox = {
+        x: Math.max(0, Math.min(MAP_W - w, cur.x - w / 2)),
+        y: Math.max(0, Math.min(MAP_H - h, cur.y - h / 2)),
+        w,
+        h
+      };
+      updateSvgViewBox();
+      showToast(`Đã định vị tâm bản đồ về ${cur.name}`);
+    }
+
+    // Zoom Helpers
+    function zoom(factor) {
+      const vb = AppState.viewBox;
+      const newW = Math.max(380, Math.min(MAP_W, vb.w * factor));
+      const newH = Math.max(210, Math.min(MAP_H, vb.h * factor));
+      const dx = (vb.w - newW) / 2;
+      const dy = (vb.h - newH) / 2;
+      AppState.viewBox = {
+        x: Math.max(0, Math.min(MAP_W - newW, vb.x + dx)),
+        y: Math.max(0, Math.min(MAP_H - newH, vb.y + dy)),
+        w: newW,
+        h: newH
+      };
+      updateSvgViewBox();
+    }
+
+    $("fab-recenter").addEventListener("click", recenterOnVehicle);
+    $("fab-zoom-in").addEventListener("click", () => zoom(0.8));
+    $("fab-zoom-out").addEventListener("click", () => zoom(1.25));
+
+    // Mouse Drag to Pan
+    container.addEventListener("mousedown", (e) => {
+      AppState.isDragging = true;
+      AppState.dragStart = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!AppState.isDragging) return;
+      const dx = ((e.clientX - AppState.dragStart.x) * AppState.viewBox.w) / container.clientWidth;
+      const dy = ((e.clientY - AppState.dragStart.y) * AppState.viewBox.h) / container.clientHeight;
+      AppState.viewBox.x = Math.max(0, Math.min(MAP_W - AppState.viewBox.w, AppState.viewBox.x - dx));
+      AppState.viewBox.y = Math.max(0, Math.min(MAP_H - AppState.viewBox.h, AppState.viewBox.y - dy));
+      AppState.dragStart = { x: e.clientX, y: e.clientY };
+      updateSvgViewBox();
+    });
+
+    window.addEventListener("mouseup", () => {
+      AppState.isDragging = false;
+    });
+
+    // Mouse Scroll Wheel Zoom
+    container.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoom(e.deltaY > 0 ? 1.15 : 0.85);
+    }, { passive: false });
+
+    // Touch Drag & Pinch-to-Zoom for Mobile Devices
+    container.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        AppState.isDragging = true;
+        AppState.dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else if (e.touches.length === 2) {
+        AppState.isDragging = false;
+        AppState.touchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    container.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 1 && AppState.isDragging) {
+        const dx = ((e.touches[0].clientX - AppState.dragStart.x) * AppState.viewBox.w) / container.clientWidth;
+        const dy = ((e.touches[0].clientY - AppState.dragStart.y) * AppState.viewBox.h) / container.clientHeight;
+        AppState.viewBox.x = Math.max(0, Math.min(MAP_W - AppState.viewBox.w, AppState.viewBox.x - dx));
+        AppState.viewBox.y = Math.max(0, Math.min(MAP_H - AppState.viewBox.h, AppState.viewBox.y - dy));
+        AppState.dragStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        updateSvgViewBox();
+      } else if (e.touches.length === 2) {
+        const newDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (AppState.touchDist > 0) {
+          const factor = AppState.touchDist / newDist;
+          zoom(factor);
+        }
+        AppState.touchDist = newDist;
+      }
+    }, { passive: true });
+
+    container.addEventListener("touchend", () => {
+      AppState.isDragging = false;
+      AppState.touchDist = 0;
+    });
+
+    // Click on Map Node to select starting point or inspect station
+    $("gmap-svg").addEventListener("click", (e) => {
+      const nodeEl = e.target.closest("[data-node-id]");
+      if (nodeEl) {
+        const nId = Number(nodeEl.dataset.nodeId);
+        if (NODES[nId].type === "s") {
+          // If clicked station: open slot management or pin station
+          AppState.selectedStationId = nId;
+          openSlotModal(nId);
+        } else {
+          // If clicked other node: set as vehicle location!
+          AppState.currentNode = nId;
+          AppState.selectedStationId = null;
+          showToast(`🚗 Đã đặt vị trí xe tại: ${NODES[nId].name}`);
+        }
+        updateUI();
+      }
+    });
+  }
+
+  // =========================================================================
+  // 12. BOTTOM SHEET DRAWER & EVENT HANDLERS
+  // =========================================================================
+
+  function setupEventHandlers() {
+    // Tab switching in Bottom Sheet
+    document.querySelectorAll(".sheet-tab").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        const tabKey = tabBtn.dataset.tab;
+        document.querySelectorAll(".sheet-tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+        tabBtn.classList.add("active");
+        const targetPane = $(`tab-pane-${tabKey}`);
+        if (targetPane) targetPane.classList.add("active");
+      });
+    });
+
+    // Mobile Bottom Sheet Drag Handle (Touch swipe to expand/collapse)
+    const sheet = $("bottom-sheet");
+    const dragArea = $("sheet-drag-area");
+    let sheetStartY = 0;
+    let sheetStartH = 290;
+
+    dragArea.addEventListener("touchstart", (e) => {
+      sheetStartY = e.touches[0].clientY;
+      sheetStartH = sheet.clientHeight;
+    }, { passive: true });
+
+    dragArea.addEventListener("touchmove", (e) => {
+      const deltaY = sheetStartY - e.touches[0].clientY;
+      const newHeight = Math.max(130, Math.min(window.innerHeight * 0.86, sheetStartH + deltaY));
+      sheet.style.height = `${newHeight}px`;
+      syncMobileOverlayBottom(newHeight);
+    }, { passive: true });
+
+    // Google Maps Layers Button & Popover (Mặc định / Vệ tinh / Giao thông)
+    const layersBtn = $("btn-layers-toggle");
+    const layersPopover = $("layers-popover");
+    if (layersBtn && layersPopover) {
+      layersBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        layersPopover.classList.toggle("hidden");
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#gmap-layers-wrap")) {
+          layersPopover.classList.add("hidden");
+        }
+      });
+      layersPopover.querySelectorAll(".layer-opt-btn[data-layer]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          AppState.mapLayer = btn.dataset.layer;
+          document.body.classList.toggle("map-layer-satellite", AppState.mapLayer === "satellite");
+          layersPopover.querySelectorAll(".layer-opt-btn[data-layer]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          updateUI();
+          showToast(AppState.mapLayer === "satellite" ? "Đã chuyển sang bản đồ Vệ tinh" : "Đã chuyển về bản đồ Mặc định");
+        });
+      });
+      const trafficOpt = $("layer-opt-traffic");
+      if (trafficOpt) {
+        trafficOpt.addEventListener("click", () => {
+          AppState.showTraffic = !AppState.showTraffic;
+          trafficOpt.classList.toggle("active", AppState.showTraffic);
+          $("fab-traffic").style.background = AppState.showTraffic ? "var(--primary-light)" : "var(--surface)";
+          updateUI();
+          showToast(AppState.showTraffic ? "Đã bật lớp giao thông" : "Đã tắt lớp giao thông");
+        });
+      }
+    }
+
+    // Desktop Sidebar Collapse Toggle (Google Maps Drawer)
+    const collapseBtn = $("btn-collapse-sidebar");
+    if (collapseBtn) {
+      collapseBtn.addEventListener("click", () => {
+        document.body.classList.toggle("sidebar-collapsed");
+      });
+    }
+
+    // Filter Chips
+    document.querySelectorAll(".filter-chip[data-filter]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".filter-chip[data-filter]").forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+        AppState.activeFilter = chip.dataset.filter;
+        AppState.selectedStationId = null;
+        updateUI();
+      });
+    });
+
+    // Toggle Edge Weight Mode (Khoảng cách vs Chi phí giao thông)
+    $("chip-mode-toggle").addEventListener("click", () => {
+      AppState.weightMode = AppState.weightMode === 'd' ? 'c' : 'd';
+      $("select-weight-mode").value = AppState.weightMode;
+      updateUI();
+      showToast(AppState.weightMode === 'd' ? "Trọng số: Khoảng cách ngắn nhất (km)" : "Trọng số: Tính thêm kẹt xe & giao thông");
+    });
+
+    // Select start node dropdown
+    $("select-start-node").addEventListener("change", (e) => {
+      AppState.currentNode = Number(e.target.value);
+      AppState.selectedStationId = null;
+      updateUI();
+    });
+
+    // Search input
+    $("station-search").addEventListener("input", (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      if (!q) return;
+      const matchIdx = NODES.findIndex((n) => n.name.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q));
+      if (matchIdx !== -1) {
+        if (NODES[matchIdx].type === "s") {
+          AppState.selectedStationId = matchIdx;
+        } else {
+          AppState.currentNode = matchIdx;
+        }
+        updateUI();
+      }
+    });
+
+    // Start Navigation Button
+    $("btn-start-nav").addEventListener("click", startNavigation);
+    $("nav-btn-close").addEventListener("click", stopNavigation);
+    $("nav-btn-stop").addEventListener("click", stopNavigation);
+
+    // Speed toggle button (1x, 2x, 4x)
+    $("nav-btn-speed").addEventListener("click", () => {
+      AppState.navigation.speed = AppState.navigation.speed === 1 ? 2 : AppState.navigation.speed === 2 ? 4 : 1;
+      $("nav-btn-speed").textContent = `${AppState.navigation.speed}x`;
+    });
+
+    // Vehicle Type Switch
+    document.querySelectorAll("input[name='veh-radio']").forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        AppState.vehicleType = e.target.value;
+        updateUI();
+        showToast(`Đã chuyển phương tiện sang: ${getCurrentVehicle().name}`);
+      });
+    });
+
+    // Battery Slider & Preset Pills
+    $("bat-slider").addEventListener("input", (e) => {
+      AppState.batteryPct = Number(e.target.value);
+      updateUI();
+    });
+
+    document.querySelectorAll(".preset-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        AppState.batteryPct = Number(pill.dataset.pct);
+        updateUI();
+        showToast(`Đã đặt mức pin thành ${AppState.batteryPct}%`);
+      });
+    });
+
+    // Quick recharge button
+    $("btn-quick-recharge").addEventListener("click", () => {
+      AppState.batteryPct = 100;
+      updateUI();
+      showToast("⚡ Đã nạp đầy pin 100%!");
+    });
+
+    // Algorithm & Weight selects (Settings Tab)
+    $("select-algorithm").addEventListener("change", (e) => {
+      AppState.algorithm = e.target.value;
+      updateUI();
+      showToast(AppState.algorithm === 'a' ? "Đã chuyển sang thuật toán A*" : "Đã chuyển sang thuật toán Dijkstra");
+    });
+
+    $("select-weight-mode").addEventListener("change", (e) => {
+      AppState.weightMode = e.target.value;
+      updateUI();
+    });
+
+    // Traffic Layer Toggle (FAB)
+    $("fab-traffic").addEventListener("click", () => {
+      AppState.showTraffic = !AppState.showTraffic;
+      $("fab-traffic").style.background = AppState.showTraffic ? "var(--primary-light)" : "var(--surface)";
+      updateUI();
+      showToast(AppState.showTraffic ? "Đã bật lớp hiển thị giao thông (Kẹt xe)" : "Đã tắt lớp giao thông");
+    });
+
+    // IoT simulation toggle
+    $("fab-live-sim").addEventListener("click", toggleLiveSimulation);
+    $("btn-open-add-sim").addEventListener("click", toggleLiveSimulation);
+
+    // Stations tab card click handlers
+    $("station-cards-container").addEventListener("click", (e) => {
+      const manageBtn = e.target.closest(".btn-manage-slots");
+      const routeBtn = e.target.closest(".btn-route-to");
+      const card = e.target.closest(".station-card-item");
+
+      if (manageBtn) {
+        const sId = Number(manageBtn.dataset.id);
+        openSlotModal(sId);
+      } else if (routeBtn) {
+        const sId = Number(routeBtn.dataset.id);
+        AppState.selectedStationId = sId;
+        updateUI();
+        startNavigation();
+      } else if (card) {
+        const sId = Number(card.dataset.stationId);
+        AppState.selectedStationId = sId;
+        updateUI();
+      }
+    });
+
+    // View slots button on Tab 1
+    $("btn-view-slots").addEventListener("click", () => {
+      if (AppState.activeRoute && AppState.activeRoute.id) {
+        openSlotModal(AppState.activeRoute.id);
+      }
+    });
+
+    // Slot Modal Actions
+    $("modal-slots-container").addEventListener("click", (e) => {
+      const slotCard = e.target.closest("[data-slot-id]");
+      if (slotCard) {
+        toggleSlotStatus(Number(slotCard.dataset.slotId));
+      }
+    });
+
+    $("btn-batch-free").addEventListener("click", () => setAllSlots("free"));
+    $("btn-batch-full").addEventListener("click", () => setAllSlots("occupied"));
+
+    $("modal-slot-close").addEventListener("click", () => {
+      $("modal-station-slots").classList.add("hidden");
+    });
+    $("modal-slot-cancel").addEventListener("click", () => {
+      $("modal-station-slots").classList.add("hidden");
+    });
+    $("modal-slot-apply-nav").addEventListener("click", () => {
+      $("modal-station-slots").classList.add("hidden");
+      startNavigation();
+    });
+
+    // Guide Modal
+    const guideModal = $("modal-guide");
+    $("btn-menu-guide").addEventListener("click", () => guideModal.classList.remove("hidden"));
+    $("btn-open-user-guide").addEventListener("click", () => guideModal.classList.remove("hidden"));
+    $("modal-guide-close").addEventListener("click", () => guideModal.classList.add("hidden"));
+    $("btn-guide-got-it").addEventListener("click", () => guideModal.classList.add("hidden"));
+
+    // Quick battery button
+    $("btn-quick-battery").addEventListener("click", () => {
+      const batTab = document.querySelector(".sheet-tab[data-tab='battery']");
+      if (batTab) batTab.click();
+    });
+
+    // Quick vehicle button
+    $("btn-quick-vehicle").addEventListener("click", () => {
+      AppState.vehicleType = AppState.vehicleType === 'car' ? 'robot' : 'car';
+      const rad = document.querySelector(`input[name='veh-radio'][value='${AppState.vehicleType}']`);
+      if (rad) rad.checked = true;
+      updateUI();
+      showToast(`Đã chuyển phương tiện sang: ${getCurrentVehicle().name}`);
+    });
+
+    // Mobile Connect & QR Modal
+    const mobileModal = $("modal-mobile-connect");
+    const openMobileModal = () => {
+      mobileModal.classList.remove("hidden");
+      loadAndRenderMobileQR();
+    };
+    $("btn-mobile-connect").addEventListener("click", openMobileModal);
+    $("btn-settings-mobile").addEventListener("click", openMobileModal);
+    $("modal-mobile-close").addEventListener("click", () => mobileModal.classList.add("hidden"));
+    const copyTextToClipboard = (text) => {
+      const fallbackCopy = () => {
+        const input = $("mobile-url-display");
+        if (input && typeof input.select === "function") {
+          input.focus();
+          input.select();
+          input.setSelectionRange(0, 99999);
+        }
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, 99999);
+        let ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) {}
+        ta.remove();
+        showToast(ok ? "Đã sao chép link: " + text : "Hãy nhấn Ctrl+C để sao chép: " + text);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast("Đã sao chép link: " + text))
+          .catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    };
+
+    $("btn-copy-mobile-url").addEventListener("click", () => {
+      const url = $("mobile-url-display").value || $("mobile-url-display").textContent;
+      copyTextToClipboard(url);
+    });
+    $("mobile-url-display").addEventListener("click", function () {
+      this.select();
+      if (this.setSelectionRange) this.setSelectionRange(0, 99999);
+    });
+    $("btn-toggle-phone-frame").addEventListener("click", () => {
+      document.body.classList.toggle("phone-preview-mode");
+      const active = document.body.classList.contains("phone-preview-mode");
+      $("bottom-sheet").style.height = "";
+      syncMobileOverlayBottom(null);
+      $("btn-toggle-phone-frame").textContent = active ? "💻 Thoát giả lập ĐT" : "📱 Giả lập ĐT tại đây";
+      mobileModal.classList.add("hidden");
+      showToast(active ? "Đã bật chế độ màn hình điện thoại (393×852)" : "Đã trở về chế độ màn hình thường");
+    });
+    $("btn-export-single-html").addEventListener("click", exportStandaloneHtml);
+
+    // Reset All Button
+    $("btn-reset-all").addEventListener("click", () => {
+      STATIONS = createDefaultStations();
+      AppState.currentNode = 5;
+      AppState.batteryPct = 45;
+      AppState.vehicleType = 'car';
+      AppState.selectedStationId = null;
+      AppState.algorithm = 'a';
+      AppState.weightMode = 'd';
+      AppState.activeFilter = 'all';
+      AppState.mapLayer = 'default';
+      AppState.showTraffic = false;
+      AppState.viewBox = { x: 0, y: 0, w: MAP_W, h: MAP_H };
+      document.body.classList.remove("map-layer-satellite");
+      document.querySelector("input[name='veh-radio'][value='car']").checked = true;
+      $("select-algorithm").value = 'a';
+      $("select-weight-mode").value = 'd';
+      document.querySelectorAll(".filter-chip[data-filter]").forEach((c) => c.classList.remove("active"));
+      document.querySelector(".filter-chip[data-filter='all']").classList.add("active");
+      updateUI();
+      showToast("Đã khôi phục cài đặt gốc.");
+    });
+  }
+
+  // =========================================================================
+  // 12B. BUILT-IN OFFLINE QR GENERATOR FOR MOBILE CONNECT
+  // =========================================================================
+
+  function drawOfflineQR(canvas, text) {
+    const GF_EXP = new Uint8Array(512), GF_LOG = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) { GF_EXP[i] = x; GF_LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+    for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+    const rsPoly = (deg) => {
+      let p = [1];
+      for (let i = 0; i < deg; i++) {
+        const n = new Array(p.length + 1).fill(0), r = GF_EXP[i];
+        for (let j = 0; j < p.length; j++) { n[j] ^= p[j]; n[j + 1] ^= gfMul(p[j], r); }
+        p = n;
+      }
+      return p;
+    };
+    const bytes = new TextEncoder().encode(text);
+    const DATA_CW = 55, EC_CW = 15, bits = [];
+    const push = (v, l) => { for (let i = l - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+    push(0b0100, 4); push(bytes.length, 8); bytes.forEach((b) => push(b, 8));
+    for (let i = 0; i < 4 && bits.length < DATA_CW * 8; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    const data = new Uint8Array(DATA_CW);
+    for (let i = 0; i < bits.length / 8; i++) {
+      let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j]; data[i] = b;
+    }
+    let idx = bits.length / 8, p = 0;
+    while (idx < DATA_CW) data[idx++] = [0xec, 0x11][p++ % 2];
+    const gen = rsPoly(EC_CW), res = new Uint8Array(DATA_CW + EC_CW);
+    res.set(data);
+    for (let i = 0; i < DATA_CW; i++) {
+      const c = res[i]; if (c) for (let j = 0; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], c);
+    }
+    const allBits = [];
+    for (let i = 0; i < DATA_CW; i++) for (let k = 7; k >= 0; k--) allBits.push((data[i] >> k) & 1);
+    for (let i = DATA_CW; i < res.length; i++) for (let k = 7; k >= 0; k--) allBits.push((res[i] >> k) & 1);
+    for (let i = 0; i < 7; i++) allBits.push(0);
+
+    const size = 29, mat = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+    const isF = Array.from({ length: size }, () => new Uint8Array(size));
+    const setM = (r, c, v) => { if (r >= 0 && r < size && c >= 0 && c < size) { mat[r][c] = v; isF[r][c] = 1; } };
+    const finder = (r0, c0) => {
+      for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
+        const r = r0 + dr, c = c0 + dc;
+        if (r < 0 || r >= size || c < 0 || c >= size) continue;
+        const inO = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        const onB = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+        const inI = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+        setM(r, c, (inO && (onB || inI)) ? 1 : 0);
+      }
+    };
+    finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+      setM(22 + dr, 22 + dc, (Math.abs(dr) === 2 || Math.abs(dc) === 2 || (!dr && !dc)) ? 1 : 0);
+    }
+    for (let i = 8; i < size - 8; i++) {
+      if (!isF[6][i]) setM(6, i, i % 2 === 0 ? 1 : 0);
+      if (!isF[i][6]) setM(i, 6, i % 2 === 0 ? 1 : 0);
+    }
+    setM(21, 8, 1);
+    for (let i = 0; i < 9; i++) { isF[8][i] = 1; isF[i][8] = 1; }
+    for (let i = size - 8; i < size; i++) { isF[8][i] = 1; isF[i][8] = 1; }
+
+    let bi = 0, dir = -1;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let step = 0; step < size; step++) {
+        const r = dir === -1 ? size - 1 - step : step;
+        for (let j = 0; j < 2; j++) { const c = right - j; if (!isF[r][c]) mat[r][c] = allBits[bi++] || 0; }
+      }
+      dir = -dir;
+    }
+
+    const FMT = [0x77c4, 0x72f3, 0x7daa, 0x789d, 0x662f, 0x6318, 0x6c41, 0x6976];
+    const masks = [
+      (r, c) => (r + c) % 2 === 0, (r, c) => r % 2 === 0, (r, c) => c % 3 === 0, (r, c) => (r + c) % 3 === 0,
+      (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+      (r, c) => ((r * c) % 2 + (r * c) % 3) === 0,
+      (r, c) => (((r * c) % 2 + (r * c) % 3) % 2) === 0,
+      (r, c) => (((r + c) % 2 + (r * c) % 3) % 2) === 0
+    ];
+    let best = mat, bestS = Infinity;
+    for (let m = 0; m < 8; m++) {
+      const t = mat.map((row, r) => row.map((v, c) => (!isF[r][c] && masks[m](r, c)) ? v ^ 1 : v));
+      const fmt = FMT[m];
+      for (let i = 0; i < 15; i++) {
+        const b = (fmt >> i) & 1;
+        if (i < 6) t[i][8] = b; else if (i < 8) t[i + 1][8] = b; else t[size - 15 + i][8] = b;
+        if (i < 8) t[8][size - 1 - i] = b; else if (i < 9) t[8][15 - i] = b; else t[8][14 - i] = b;
+      }
+      let s = 0;
+      for (let r = 0; r < size; r++) {
+        let run = 1;
+        for (let c = 1; c < size; c++) { if (t[r][c] === t[r][c - 1]) { run++; if (run === 5) s += 3; else if (run > 5) s++; } else run = 1; }
+      }
+      if (s < bestS) { bestS = s; best = t; }
+    }
+
+    const ctx = canvas.getContext("2d"), px = canvas.width, total = size + 8, sc = px / total;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, px, px);
+    ctx.fillStyle = "#111827";
+    for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+      if (best[r][c] === 1) {
+        const x0 = Math.floor((c + 4) * sc), y0 = Math.floor((r + 4) * sc);
+        ctx.fillRect(x0, y0, Math.ceil((c + 5) * sc) - x0, Math.ceil((r + 5) * sc) - y0);
+      }
+    }
+  }
+
+  function loadAndRenderMobileQR() {
+    const canvas = $("app-qr-canvas");
+    const urlDisplay = $("mobile-url-display");
+    const urlStatus = $("mobile-url-status");
+    const ipRow = $("mobile-ip-row");
+    const ipSelect = $("mobile-ip-select");
+    const host = location.hostname;
+
+    const applyUrl = (ip, port) => {
+      const targetUrl = `http://${ip}:${port}`;
+      urlDisplay.value = targetUrl;
+      drawOfflineQR(canvas, targetUrl);
+    };
+
+    const handleServerData = (data) => {
+      const ips = (data && data.ips && data.ips.length) ? data.ips : [];
+      if (urlStatus) urlStatus.classList.add("hidden");
+      if (ips.length > 1) {
+        ipRow.classList.remove("hidden");
+        ipSelect.innerHTML = ips.map((i) => `<option value="${i.address}">${i.name} (${i.address})</option>`).join("");
+        ipSelect.onchange = () => applyUrl(ipSelect.value, data.port || 8080);
+      } else {
+        ipRow.classList.add("hidden");
+      }
+      if (ips.length) {
+        applyUrl(ips[0].address, data.port || 8080);
+      } else {
+        applyUrl(host || "localhost", data.port || 8080);
+      }
+    };
+
+    if (window.__SERVER_DATA__) {
+      handleServerData(window.__SERVER_DATA__);
+      return;
+    }
+
+    fetch('/api/ip')
+      .then((r) => { if (!r.ok) throw new Error('no api'); return r.json(); })
+      .catch(() => fetch('http://localhost:8080/api/ip').then((r) => r.json()))
+      .catch(() => fetch('http://127.0.0.1:8080/api/ip').then((r) => r.json()))
+      .then(handleServerData)
+      .catch(() => {
+        ipRow.classList.add("hidden");
+        if (host && host !== "localhost" && host !== "127.0.0.1") {
+          if (urlStatus) urlStatus.classList.add("hidden");
+          applyUrl(host, location.port || 8080);
+        } else {
+          applyUrl("localhost", 8080);
+          if (urlStatus) {
+            urlStatus.textContent = "Đang chạy offline — hãy mở chay-web.bat để lấy link IP Wi-Fi cho điện thoại.";
+            urlStatus.classList.remove("hidden");
+          }
+        }
+      });
+  }
+
+  async function exportStandaloneHtml() {
+    try {
+      const [htmlText, cssText, jsText] = await Promise.all([
+        fetch('index.html').then((r) => r.text()),
+        fetch('style.css').then((r) => r.text()),
+        fetch('script.js').then((r) => r.text())
+      ]);
+      const bundled = htmlText
+        .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${cssText}\n</style>`)
+        .replace('<script src="script.js"></scr' + 'ipt>', () => `<script>\n${jsText}\n</scr` + `ipt>`);
+      const blob = new Blob([bundled], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ev-maps-dien-thoai.html';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast("Đã xuất file ev-maps-dien-thoai.html để gửi sang điện thoại!");
+    } catch (err) {
+      showToast("Hãy mở qua http://localhost:8080 (chay-web.bat) để xuất 1 file HTML.");
+    }
+  }
+
+  // =========================================================================
+  // 13. APP INITIALIZATION
+  // =========================================================================
+
+  function init() {
+    setupMapInteractions();
+    setupEventHandlers();
+    updateUI();
+    showToast("Chào mừng đến với EV Maps! Chạm vào trạm hoặc đỉnh để bắt đầu.");
+  }
+
+  // Start when DOM is loaded
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+})();
+
+</script>
+</body>
+</html>
